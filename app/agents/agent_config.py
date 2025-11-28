@@ -174,41 +174,53 @@ class SimpleAgent:
             except Exception as e:
                 logger.error(f"Error in MTBF calculation: {e}")
         
-        # Pattern: OEE calculation
-        # "Calcule OEE: Tempo Operacional = 450 min, Produção Real = 4200 peças, Ciclo Ideal = 0.1 min/peça, Peças Ruins = 120"
-        pattern_oee = r'(?:calcul[ae].*?)?OEE.*?(?:tempo\s+operacional|operacional|operação)\s*[=:]?\s*(\d+\.?\d*)\s*(?:min)?.*?(?:produção\s+real|real)\s*[=:]?\s*(\d+\.?\d*)\s*(?:peças)?.*?(?:ciclo\s+ideal|ideal|taxa.*?ideal)\s*[=:]?\s*(\d+\.?\d*)\s*(?:min)?.*?(?:peças?\s+(?:ruins|defeituosas?)|defeituosas?|ruins)\s*[=:]?\s*(\d+\.?\d*)'
-        match = re.search(pattern_oee, message, re.IGNORECASE | re.DOTALL)
-        if match:
-            op_time, prod_real, cycle_ideal, defects = match.groups()
+        # Pattern: OEE calculation - com KEYWORDS para extrair na ordem correta
+        if 'oee' in message.lower():
             try:
+                # Procurar por keywords para extrair cada número
+                op_time_match = re.search(r'(?:tempo\s+)?(?:operacional|operação)?[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                prod_match = re.search(r'produção[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                cycle_match = re.search(r'(?:ciclo|taxa)[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                defects_match = re.search(r'(?:ruins|defeito)[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                
+                # Se não encontrar com keywords, tenta ordem sequencial
+                if not (op_time_match and prod_match and cycle_match and defects_match):
+                    nums = re.findall(r'(\d+\.?\d*)', message)
+                    if len(nums) >= 4:
+                        op_time, prod_real, cycle_ideal, defects = float(nums[0]), float(nums[1]), float(nums[2]), float(nums[3])
+                else:
+                    op_time = float(op_time_match.group(1))
+                    prod_real = float(prod_match.group(1))
+                    cycle_ideal = float(cycle_match.group(1))
+                    defects = float(defects_match.group(1))
+                
                 result = calculate_oee(
-                    available_time=float(op_time),
-                    planned_time=float(op_time),  # Assumindo 100% disponibilidade
-                    production_real=float(prod_real),
-                    production_ideal_rate=1/float(cycle_ideal),
-                    defects=float(defects)
+                    available_time=op_time,
+                    planned_time=op_time,
+                    production_real=prod_real,
+                    production_ideal_rate=1/cycle_ideal,
+                    defects=defects
                 )
                 if "error" not in result:
                     return result["details"]
             except Exception as e:
                 logger.error(f"Error in OEE calculation: {e}")
         
-        # Pattern: EOQ/LEC calculation
-        # "Demanda Anual é 2000, Custo do Pedido é 50 e Custo de Manutenção é 2"
-        pattern_eoq = r'demanda.*?(\d+)\D+custo.*?pedido.*?(\d+)\D+custo.*?manutenção.*?(\d+)'
-        match = re.search(pattern_eoq, message, re.IGNORECASE | re.DOTALL)
-        if match:
-            demand, order_cost, holding_cost = match.groups()
-            try:
-                result = calculate_eoq(
-                    annual_demand=float(demand),
-                    ordering_cost=float(order_cost),
-                    holding_cost=float(holding_cost)
-                )
-                if "error" not in result:
-                    return result["details"]
-            except Exception as e:
-                logger.error(f"Error in EOQ calculation: {e}")
+        # Pattern: EOQ/LEC calculation - flexível
+        if re.search(r'(?:eoq|lote\s+econômico|demanda)', message, re.IGNORECASE):
+            nums = re.findall(r'(\d+\.?\d*)', message)
+            if len(nums) >= 3:
+                try:
+                    demand, order_cost, holding_cost = float(nums[0]), float(nums[1]), float(nums[2])
+                    result = calculate_eoq(
+                        annual_demand=demand,
+                        ordering_cost=order_cost,
+                        holding_cost=holding_cost
+                    )
+                    if "error" not in result:
+                        return result["details"]
+                except Exception as e:
+                    logger.error(f"Error in EOQ calculation: {e}")
         
         # Pattern: Desperdício/Waste calculation & Discos em chapa
         # "Discos diâmetro 0.5m na chapa 2x1m" ou "Total Produzido = 5000, Defeituosas = 150"
@@ -462,18 +474,19 @@ class SimpleAgent:
             except Exception as e:
                 logger.error(f"Error in combination: {e}")
         
-        # Pattern: Energia "Motor 30kW opera 8h/dia por 22 dias, tarifa R$ 0,85"
-        pattern_energy = r'(\d+)\s*kW.*?(\d+)\s*h.*?(\d+)\s+dias?.*?R\$\s*([\d,\.]+)'
-        match = re.search(pattern_energy, message, re.IGNORECASE)
-        if match:
-            power, hours_day, num_days, rate_str = match.groups()
-            try:
-                rate = float(rate_str.replace(',', '.'))
-                result = energy_cost(float(power), float(hours_day), int(num_days), rate)
-                if "error" not in result:
-                    return result["details"]
-            except Exception as e:
-                logger.error(f"Error in energy cost: {e}")
+        # Pattern: Energia - flexível para qualquer ordem
+        if re.search(r'(?:motor|energia|kw)', message, re.IGNORECASE):
+            nums = re.findall(r'(\d+\.?\d*)', message)
+            rate_str = re.search(r'R\$\s*([\d,\.]+)', message)
+            if len(nums) >= 3 and rate_str:
+                try:
+                    power, hours_day, num_days = float(nums[0]), float(nums[1]), float(nums[2])
+                    rate = float(rate_str.group(1).replace(',', '.'))
+                    result = energy_cost(power, hours_day, int(num_days), rate)
+                    if "error" not in result:
+                        return result["details"]
+                except Exception as e:
+                    logger.error(f"Error in energy cost: {e}")
         
         # Pattern: Takt Time "Demanda 480 peças, turno 8h com 40 pausas"
         pattern_takt = r'(?:takt\s+time|demanda).*?(\d+\.?\d*)\s*peça?.*?(\d+\.?\d*)\s*(?:h|hora).*?(\d+\.?\d*)\s*(?:pausa|minuto)'
