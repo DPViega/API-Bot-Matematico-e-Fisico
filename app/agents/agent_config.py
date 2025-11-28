@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.agents.tools import math_calculator
 from app.agents.industrial_calculator import (
     calculate_oee, calculate_eoq, calculate_cpk, 
-    calculate_waste, calculate_simple_linear_programming
+    calculate_waste, calculate_simple_linear_programming, calculate_mtbf_availability
 )
 from app.agents.advanced_calculator import (
     calculate_percentage, fraction_sum, rule_of_three, first_degree_equation,
@@ -48,7 +48,8 @@ class SimpleAgent:
                         'oee', 'eoq', 'cpk', 'desperdício', 'defeituosa', 'programação', 'linear', 'lote', 'econômico',
                         'fração', 'regra', 'três', 'equação', 'conversão', 'unidade', 'área', 'volume', 'litro',
                         'hipotenusa', 'cateto', 'pitágoras', 'seno', 'cosseno', 'tangente', 'ângulo', 'grau',
-                        'juros', 'composto', 'simples', 'montante', 'amortização', 'média', 'desvio', 'combinação']
+                        'juros', 'composto', 'simples', 'montante', 'amortização', 'média', 'desvio', 'combinação',
+                        'mtbf', 'mttr', 'disponibilidade', 'falha', 'reparo', 'confiabilidade']
         
         is_math = any(keyword in message_lower for keyword in math_keywords)
         
@@ -154,6 +155,23 @@ class SimpleAgent:
             expr = f"pow({multiplier}, {periods})"
             expressions.append(expr)
             results_text.append(("Crescimento composto", f"Com crescimento de {rate}%, o valor cresceu "))
+        
+        # Pattern: MTBF and Availability
+        # "Calcule o MTBF e a Disponibilidade. Tempo Total = 1000h, Número de Falhas = 5, Tempo de Reparo Total = 50h"
+        pattern_mtbf = r'tempo\s+total\s*[=:]?\s*(\d+\.?\d*)\s*(?:h)?.*?falhas?\s*[=:]?\s*(\d+\.?\d*).*?reparo.*?[=:]?\s*(\d+\.?\d*)'
+        match = re.search(pattern_mtbf, message, re.IGNORECASE | re.DOTALL)
+        if match:
+            total_time, num_failures, repair_time = match.groups()
+            try:
+                result = calculate_mtbf_availability(
+                    total_time=float(total_time),
+                    num_failures=float(num_failures),
+                    total_repair_time=float(repair_time)
+                )
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in MTBF calculation: {e}")
         
         # Pattern: OEE calculation
         # "Calcule OEE: Tempo Operacional = 450 min, Produção Real = 4200 peças, Ciclo Ideal = 0.1 min/peça, Peças Ruins = 120"
@@ -272,7 +290,7 @@ class SimpleAgent:
         # ============== NÍVEL 2: ÁLGEBRA E LÓGICA ==============
         
         # Pattern: Regra de Três "Se 3 máquinas fazem 100 peças, quantas 5 máquinas fazem"
-        pattern_rule3 = r'(?:se\s+)?(\d+\.?\d*)\s+(?:máquinas?|está\s+para|faz|produz).*?(\d+\.?\d*)\s*(?:peças?|está\s+para)?.*?(\d+\.?\d*)\s+(?:máquinas?|está\s+para)'
+        pattern_rule3 = r'(\d+)\s+máquinas?[^0-9]*(\d+)\s+peças?[^0-9]*(\d+)\s+máquinas?'
         match = re.search(pattern_rule3, message, re.IGNORECASE)
         if match:
             a, b, c = match.groups()
@@ -295,13 +313,17 @@ class SimpleAgent:
             except Exception as e:
                 logger.error(f"Error in equation: {e}")
         
-        # Pattern: Conversão de unidades "0.45 km em mm" ou "quantos milímetros tem 0.45 km"
-        pattern_conv = r'(\d+\.?\d*)\s*(km|m|cm|mm)\s+(?:em|para|em\s+)?(km|m|cm|mm)'
+        # Pattern: Conversão de unidades "0.45 km em mm" ou "0.45 quilômetros para milímetros"
+        pattern_conv = r'(\d+\.?\d*)\s*(km|quilômetro|quilômetros|m|metro|metros|cm|centímetro|centímetros|mm|milímetro|milímetros).*?(?:para|em)\s*(km|quilômetro|quilômetros|m|metro|metros|cm|centímetro|centímetros|mm|milímetro|milímetros)'
         match = re.search(pattern_conv, message, re.IGNORECASE)
         if match:
             value, from_u, to_u = match.groups()
+            # Mapear nomes de unidades para abreviações
+            unit_map = {'quilômetro': 'km', 'quilômetros': 'km', 'metro': 'm', 'metros': 'm', 'centímetro': 'cm', 'centímetros': 'cm', 'milímetro': 'mm', 'milímetros': 'mm'}
+            from_u_short = unit_map.get(from_u.lower(), from_u.lower()[:2] if len(from_u) >= 2 else from_u.lower())
+            to_u_short = unit_map.get(to_u.lower(), to_u.lower()[:2] if len(to_u) >= 2 else to_u.lower())
             try:
-                result = convert_units(float(value), from_u.lower(), to_u.lower())
+                result = convert_units(float(value), from_u_short, to_u_short)
                 if "error" not in result:
                     return result["details"]
             except Exception as e:

@@ -150,6 +150,48 @@ def calculate_cpk(
         return {"error": str(e)}
 
 
+def calculate_mtbf_availability(
+    total_time: float,
+    num_failures: float,
+    total_repair_time: float
+) -> Dict:
+    """
+    Calculate MTBF (Mean Time Between Failures) and Availability
+    
+    Args:
+        total_time: Tempo total de operação (horas)
+        num_failures: Número de falhas
+        total_repair_time: Tempo total de reparo (horas)
+    
+    Returns:
+        Dict with MTBF, MTTR, and Availability
+    """
+    try:
+        if num_failures <= 0:
+            return {"error": "Número de falhas deve ser maior que 0"}
+        
+        # MTBF = Tempo Total / Número de Falhas
+        mtbf = total_time / num_failures
+        
+        # MTTR = Tempo Total de Reparo / Número de Falhas
+        mttr = total_repair_time / num_failures
+        
+        # Availability = (Tempo Total - Tempo de Reparo) / Tempo Total
+        uptime = total_time - total_repair_time
+        availability = (uptime / total_time) * 100 if total_time > 0 else 0
+        
+        return {
+            "mtbf": round(mtbf, 2),
+            "mttr": round(mttr, 2),
+            "availability": round(availability, 2),
+            "uptime": round(uptime, 2),
+            "details": f"MTBF: {round(mtbf, 2)}h | MTTR: {round(mttr, 2)}h | Disponibilidade: {round(availability, 2)}%"
+        }
+    except Exception as e:
+        logger.error(f"Error calculating MTBF/Availability: {e}")
+        return {"error": str(e)}
+
+
 def calculate_waste(
     total_produced: float,
     defective: float,
