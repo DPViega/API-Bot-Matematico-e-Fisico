@@ -1,12 +1,43 @@
-"""Pydantic schemas for API requests and responses"""
+"""
+╔════════════════════════════════════════════════════════════════════════════╗
+║                      SCHEMAS DE REQUISIÇÃO/RESPOSTA                       ║
+║              Validação de dados com Pydantic para a API REST              ║
+╚════════════════════════════════════════════════════════════════════════════╝
+"""
+
 from pydantic import BaseModel, Field
 
 
-class ChatRequest(BaseModel):
-    """Request model for chat endpoint"""
-    message: str = Field(..., min_length=1, description="Chat message from user")
+# ═══════════════════════════════════════════════════════════════════════════
+# SCHEMA DE REQUISIÇÃO
+# ═══════════════════════════════════════════════════════════════════════════
 
+class ChatRequest(BaseModel):
+    """
+    Modelo de requisição para o endpoint de chat.
+    
+    Validação:
+    - message: Obrigatória, mínimo 1 caractere
+    """
+    message: str = Field(
+        ..., 
+        min_length=1, 
+        description="Mensagem do usuário (português, inglês, espanhol ou francês)"
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# SCHEMA DE RESPOSTA
+# ═══════════════════════════════════════════════════════════════════════════
 
 class ChatResponse(BaseModel):
-    """Response model for chat endpoint"""
-    response: str = Field(..., description="Response from the AI agent")
+    """
+    Modelo de resposta do endpoint de chat.
+    
+    Retorno:
+    - response: Resposta do agente de IA em PT-BR ou no idioma detectado
+    """
+    response: str = Field(
+        ..., 
+        description="Resposta do agente (cálculo, erro ou mensagem de escopo)"
+    )

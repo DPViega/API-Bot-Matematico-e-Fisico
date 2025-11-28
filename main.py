@@ -1,4 +1,11 @@
-"""FastAPI main application file"""
+"""
+╔════════════════════════════════════════════════════════════════════════════╗
+║         Chat AI Agent API - Calculadora Multilíngue (PT, EN, ES, FR)      ║
+║                   Realiza 100+ cálculos matemáticos                        ║
+║              Regra Crítica: Só responde com 100% de certeza              ║
+╚════════════════════════════════════════════════════════════════════════════╝
+"""
+
 import logging
 from contextlib import asynccontextmanager
 
@@ -9,7 +16,11 @@ from app.core.config import settings
 from app.api.routes import router
 from app.agents.agent_config import initialize_agent, cleanup_agent
 
-# Configure logging
+
+# ═══════════════════════════════════════════════════════════════════════════
+# CONFIGURAÇÃO DE LOGGING
+# ═══════════════════════════════════════════════════════════════════════════
+
 logging.basicConfig(
     level=settings.log_level,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
@@ -17,36 +28,47 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# GERENCIAMENTO DO CICLO DE VIDA DA APLICAÇÃO
+# ═══════════════════════════════════════════════════════════════════════════
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
-    Manage application lifecycle - startup and shutdown.
+    Gerencia o ciclo de vida da aplicação (inicialização e encerramento).
+    
+    Fases:
+    - Startup: Inicializa o agente de IA
+    - Shutdown: Libera recursos do agente
     """
-    # Startup
-    logger.info("Starting application...")
+    # ─── INICIALIZAÇÃO ────────────────────────────────────────────────────
+    logger.info("🚀 Iniciando aplicação Chat AI Agent...")
     try:
         initialize_agent()
-        logger.info("Application started successfully")
+        logger.info("✅ Aplicação iniciada com sucesso!")
     except Exception as e:
-        logger.error(f"Failed to start application: {str(e)}")
+        logger.error(f"❌ Erro ao iniciar aplicação: {str(e)}")
     
     yield
     
-    # Shutdown
-    logger.info("Shutting down application...")
+    # ─── ENCERRAMENTO ─────────────────────────────────────────────────────
+    logger.info("🛑 Encerrando aplicação...")
     await cleanup_agent()
-    logger.info("Application shut down")
+    logger.info("✅ Aplicação encerrada")
 
 
-# Create FastAPI application
+# ═══════════════════════════════════════════════════════════════════════════
+# CRIAÇÃO E CONFIGURAÇÃO DA APLICAÇÃO FASTAPI
+# ═══════════════════════════════════════════════════════════════════════════
+
 app = FastAPI(
     title="Chat AI Agent API",
     version="1.0.0",
-    description="API REST com agente de IA para cálculos matemáticos e conversação",
+    description="API REST com agente de IA multilíngue para cálculos matemáticos, físicos e industriais",
     lifespan=lifespan
 )
 
-# Add CORS middleware for development
+# ─── MIDDLEWARE CORS (Permite requisições de qualquer origem) ─────────────
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -55,7 +77,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Include routes
+# ─── INCLUSÃO DE ROTAS ──────────────────────────────────────────────────
 app.include_router(router)
 
 if __name__ == "__main__":

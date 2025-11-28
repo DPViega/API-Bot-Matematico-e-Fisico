@@ -1,4 +1,10 @@
-"""API routes for the chat application"""
+"""
+╔════════════════════════════════════════════════════════════════════════════╗
+║                    ROTAS DA API REST - ENDPOINTS                          ║
+║               / (root), /health, /chat, /docs (Swagger)                   ║
+╚════════════════════════════════════════════════════════════════════════════╝
+"""
+
 import logging
 from fastapi import APIRouter, HTTPException, status
 import httpx
@@ -11,19 +17,26 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# ENDPOINT RAIZ - INFORMAÇÕES DA API
+# ═══════════════════════════════════════════════════════════════════════════
+
 @router.get("/", tags=["Root"])
 async def root() -> dict:
     """
-    Root endpoint with basic API information.
+    Endpoint raiz com informações básicas da API.
     
-    Returns:
-        API information and endpoints
+    Retorna:
+        Informações sobre a API e endpoints disponíveis
     """
     return {
         "name": "Chat AI Agent API",
         "version": "1.0.0",
-        "description": "API REST com agente de IA capaz de realizar cálculos matemáticos",
+        "description": "API REST com agente de IA multilíngue (PT, EN, ES, FR) para cálculos matemáticos, físicos e industriais",
         "endpoints": {
+            "root": "/",
             "health": "/health",
             "chat": "/chat",
             "docs": "/docs"
@@ -31,85 +44,101 @@ async def root() -> dict:
     }
 
 
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# ENDPOINT DE HEALTH CHECK - VERIFICAÇÃO DE STATUS
+# ═══════════════════════════════════════════════════════════════════════════
+
 @router.get("/health", tags=["Health"])
 async def health_check() -> dict:
     """
-    Health check endpoint that verifies API and Ollama status.
+    Verifica o status da API e conexão com Ollama.
     
-    Returns:
-        Status information including Ollama connection
+    Retorna:
+        Status: ok | Status do Ollama | Modelo em uso
     
-    Raises:
-        HTTPException: If Ollama is not accessible
+    Exceções:
+        HTTPException: Se a API estiver indisponível
     """
     ollama_connected = False
     
     try:
-        # Check if Ollama is running
+        # Tenta conectar ao servidor Ollama
         async with httpx.AsyncClient(timeout=5.0) as client:
             response = await client.get(f"{settings.ollama_base_url}/api/tags")
             ollama_connected = response.status_code == 200
     except Exception as e:
-        logger.warning(f"Could not connect to Ollama: {str(e)}")
+        logger.warning(f"⚠️ Não foi possível conectar ao Ollama: {str(e)}")
         ollama_connected = False
     
     return {
-        "status": "ok",
+        "status": "✅ ok" if ollama_connected else "⚠️ parcial",
         "ollama_connected": ollama_connected,
-        "model": settings.ollama_model
+        "model": settings.ollama_model,
+        "agent": settings.agent_name
     }
 
+
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# ENDPOINT DE CHAT - PROCESSAMENTO DE MENSAGENS
+# ═══════════════════════════════════════════════════════════════════════════
 
 @router.post("/chat", response_model=ChatResponse, tags=["Chat"])
 async def chat(request: ChatRequest) -> ChatResponse:
     """
-    Chat endpoint that processes user messages with the AI agent.
+    Processa mensagens do usuário com o agente de IA.
     
-    The agent will automatically use the math calculator tool when needed
-    for mathematical calculations.
+    Funcionalidades:
+    - Auto-detecta idioma (PT, EN, ES, FR)
+    - Realiza cálculos matemáticos automaticamente
+    - Valida escopo (apenas math/physics/industrial)
+    - Responde com 100% de certeza
     
     Args:
-        request: ChatRequest with user message
+        request: ChatRequest com mensagem do usuário
     
-    Returns:
-        ChatResponse with agent's response
+    Retorna:
+        ChatResponse com resposta do agente
     
-    Raises:
-        HTTPException: If processing fails or Ollama is unavailable
+    Exceções:
+        HTTPException: Se o processamento falhar ou Ollama indisponível
     """
     try:
-        logger.info(f"Processing chat message: {request.message}")
+        logger.info(f"📨 Processando mensagem: {request.message[:50]}...")
         
-        # Get agent instance
+        # Obtém instância do agente
         agent = get_agent()
         
-        # Process message with agent
+        # Processa a mensagem
         try:
             response = agent.run(request.message)
-            logger.info(f"Agent response: {response}")
+            logger.info(f"✅ Resposta gerada: {response[:50]}...")
             
             return ChatResponse(response=response)
             
         except Exception as agent_error:
-            logger.error(f"Agent processing error: {str(agent_error)}")
+            logger.error(f"❌ Erro do agente: {str(agent_error)}")
             
-            # Check if it's a connection error
+            # Verifica se é erro de conexão
             if "connection" in str(agent_error).lower() or "refused" in str(agent_error).lower():
                 raise HTTPException(
                     status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail="Ollama service is not available. Please ensure Ollama is running."
+                    detail="❌ Serviço Ollama indisponível. Certifique-se de que o Ollama está rodando."
                 )
             
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Error processing message: {str(agent_error)}"
+                detail=f"❌ Erro ao processar mensagem: {str(agent_error)}"
             )
     
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Unexpected error in chat endpoint: {str(e)}")
+        logger.error(f"❌ Erro inesperado: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="An unexpected error occurred"
+            detail="❌ Erro inesperado na API"
         )
