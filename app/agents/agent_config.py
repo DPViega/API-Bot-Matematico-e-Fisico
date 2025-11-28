@@ -157,17 +157,26 @@ class SimpleAgent:
             expressions.append(expr)
             results_text.append(("Crescimento composto", f"Com crescimento de {rate}%, o valor cresceu "))
         
-        # Pattern: MTBF and Availability
-        # "Calcule o MTBF e a Disponibilidade. Tempo Total = 1000h, Número de Falhas = 5, Tempo de Reparo Total = 50h"
-        pattern_mtbf = r'tempo\s+total\s*[=:]?\s*(\d+\.?\d*)\s*(?:h)?.*?falhas?\s*[=:]?\s*(\d+\.?\d*).*?reparo.*?[=:]?\s*(\d+\.?\d*)'
-        match = re.search(pattern_mtbf, message, re.IGNORECASE | re.DOTALL)
-        if match:
-            total_time, num_failures, repair_time = match.groups()
+        # Pattern: MTBF and Availability - com KEYWORDS
+        if 'mtbf' in message.lower() or 'disponibilidade' in message.lower():
             try:
+                time_match = re.search(r'(?:tempo\s+)?total[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                failures_match = re.search(r'(?:número\s+de\s+)?falhas?[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                repair_match = re.search(r'(?:tempo\s+de\s+)?reparo[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                
+                if not (time_match and failures_match and repair_match):
+                    nums = re.findall(r'(\d+\.?\d*)', message)
+                    if len(nums) >= 3:
+                        total_time, num_failures, repair_time = float(nums[0]), float(nums[1]), float(nums[2])
+                else:
+                    total_time = float(time_match.group(1))
+                    num_failures = float(failures_match.group(1))
+                    repair_time = float(repair_match.group(1))
+                
                 result = calculate_mtbf_availability(
-                    total_time=float(total_time),
-                    num_failures=float(num_failures),
-                    total_repair_time=float(repair_time)
+                    total_time=total_time,
+                    num_failures=num_failures,
+                    total_repair_time=repair_time
                 )
                 if "error" not in result:
                     return result["details"]
@@ -206,21 +215,53 @@ class SimpleAgent:
             except Exception as e:
                 logger.error(f"Error in OEE calculation: {e}")
         
-        # Pattern: EOQ/LEC calculation - flexível
-        if re.search(r'(?:eoq|lote\s+econômico|demanda)', message, re.IGNORECASE):
-            nums = re.findall(r'(\d+\.?\d*)', message)
-            if len(nums) >= 3:
-                try:
-                    demand, order_cost, holding_cost = float(nums[0]), float(nums[1]), float(nums[2])
-                    result = calculate_eoq(
-                        annual_demand=demand,
-                        ordering_cost=order_cost,
-                        holding_cost=holding_cost
-                    )
-                    if "error" not in result:
-                        return result["details"]
-                except Exception as e:
-                    logger.error(f"Error in EOQ calculation: {e}")
+        # Pattern: Takt Time FIRST (antes de EOQ) - com KEYWORDS
+        if 'takt' in message.lower() or ('demanda' in message.lower() and ('peça' in message.lower() and 'turno' in message.lower())):
+            try:
+                demand_match = re.search(r'demanda[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                shift_match = re.search(r'turno[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                break_match = re.search(r'(?:pausa|intervalo|descanso)[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                
+                if not (demand_match and shift_match and break_match):
+                    nums = re.findall(r'(\d+\.?\d*)', message)
+                    if len(nums) >= 3:
+                        demand, shift, break_min = float(nums[0]), float(nums[1]), float(nums[2])
+                else:
+                    demand = float(demand_match.group(1))
+                    shift = float(shift_match.group(1))
+                    break_min = float(break_match.group(1))
+                
+                result = takt_time(int(demand), int(shift), int(break_min))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in takt time: {e}")
+        
+        # Pattern: EOQ/LEC calculation - com KEYWORDS (APÓS Takt para não confundir)
+        if re.search(r'(?:eoq|lote\s+econômico)', message, re.IGNORECASE) or ('demanda' in message.lower() and ('pedido' in message.lower() or 'manutenção' in message.lower())):
+            try:
+                demand_match = re.search(r'demanda[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                order_match = re.search(r'(?:custo\s+)?pedido[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                holding_match = re.search(r'(?:custo\s+)?(?:manutenção|armazenagem|estoque)[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+                
+                if not (demand_match and order_match and holding_match):
+                    nums = re.findall(r'(\d+\.?\d*)', message)
+                    if len(nums) >= 3:
+                        demand, order_cost, holding_cost = float(nums[0]), float(nums[1]), float(nums[2])
+                else:
+                    demand = float(demand_match.group(1))
+                    order_cost = float(order_match.group(1))
+                    holding_cost = float(holding_match.group(1))
+                
+                result = calculate_eoq(
+                    annual_demand=demand,
+                    ordering_cost=order_cost,
+                    holding_cost=holding_cost
+                )
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in EOQ calculation: {e}")
         
         # Pattern: Desperdício/Waste calculation & Discos em chapa
         # "Discos diâmetro 0.5m na chapa 2x1m" ou "Total Produzido = 5000, Defeituosas = 150"
@@ -488,17 +529,6 @@ class SimpleAgent:
                 except Exception as e:
                     logger.error(f"Error in energy cost: {e}")
         
-        # Pattern: Takt Time "Demanda 480 peças, turno 8h com 40 pausas"
-        pattern_takt = r'(?:takt\s+time|demanda).*?(\d+\.?\d*)\s*peça?.*?(\d+\.?\d*)\s*(?:h|hora).*?(\d+\.?\d*)\s*(?:pausa|minuto)'
-        match = re.search(pattern_takt, message, re.IGNORECASE)
-        if match:
-            demand, shift, break_min = match.groups()
-            try:
-                result = takt_time(int(float(demand)), int(float(shift)), int(float(break_min)))
-                if "error" not in result:
-                    return result["details"]
-            except Exception as e:
-                logger.error(f"Error in takt time: {e}")
         
         # Pattern: Diluição "100L a 50%, diluir para 20%"
         pattern_dilut = r'(\d+\.?\d*)\s*[L|l].*?(\d+\.?\d*)\s*%.*?(\d+\.?\d*)\s*%'
