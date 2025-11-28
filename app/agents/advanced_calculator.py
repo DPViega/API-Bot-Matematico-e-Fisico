@@ -263,3 +263,68 @@ def combination(n: int, k: int) -> Dict:
     except Exception as e:
         logger.error(f"Error in combination: {e}")
         return {"error": str(e)}
+
+
+def energy_cost(power_kw: float, hours_per_day: float, num_days: int, rate_per_kwh: float) -> Dict:
+    """Calcula custo de energia: kW × horas/dia × dias × tarifa/kWh"""
+    try:
+        total_kwh = power_kw * hours_per_day * num_days
+        total_cost = total_kwh * rate_per_kwh
+        return {
+            "total_kwh": round(total_kwh, 2),
+            "total_cost": round(total_cost, 2),
+            "details": f"Motor {power_kw}kW operando {hours_per_day}h/dia por {num_days} dias: {round(total_kwh, 2)} kWh × R${rate_per_kwh:.2f} = R${round(total_cost, 2)}"
+        }
+    except Exception as e:
+        logger.error(f"Error in energy cost: {e}")
+        return {"error": str(e)}
+
+
+def takt_time(daily_demand: int, shift_hours: int, break_minutes: int) -> Dict:
+    """Calcula tempo takt: (disponível - pausas) / demanda"""
+    try:
+        available_minutes = (shift_hours * 60) - break_minutes
+        takt_seconds = (available_minutes * 60) / daily_demand
+        takt_minutes = available_minutes / daily_demand
+        return {
+            "takt_seconds": round(takt_seconds, 2),
+            "takt_minutes": round(takt_minutes, 3),
+            "details": f"Demanda {daily_demand} peças em {available_minutes} min ({shift_hours}h - {break_minutes}min pausa): Takt Time = {round(takt_minutes, 3)} min ({round(takt_seconds, 2)}s) por peça"
+        }
+    except Exception as e:
+        logger.error(f"Error in takt time: {e}")
+        return {"error": str(e)}
+
+
+def dilution(initial_volume: float, initial_concentration: float, final_concentration: float) -> Dict:
+    """Calcula diluição: V1×C1 = V2×C2"""
+    try:
+        if final_concentration <= 0 or initial_concentration <= 0:
+            return {"error": "Concentrações devem ser positivas"}
+        final_volume = (initial_volume * initial_concentration) / final_concentration
+        water_needed = final_volume - initial_volume
+        return {
+            "final_volume": round(final_volume, 2),
+            "water_needed": round(water_needed, 2),
+            "details": f"{initial_volume}L a {initial_concentration}% diluído para {final_concentration}% = {round(final_volume, 2)}L total (adicionar {round(water_needed, 2)}L de água)"
+        }
+    except Exception as e:
+        logger.error(f"Error in dilution: {e}")
+        return {"error": str(e)}
+
+
+def roi_and_payback(investment: float, monthly_savings: float, months: int) -> Dict:
+    """Calcula ROI e Payback"""
+    try:
+        payback_months = investment / monthly_savings if monthly_savings > 0 else float('inf')
+        total_savings = monthly_savings * months
+        roi_percent = ((total_savings - investment) / investment * 100) if investment > 0 else 0
+        return {
+            "payback_months": round(payback_months, 1),
+            "total_savings": round(total_savings, 2),
+            "roi_percent": round(roi_percent, 2),
+            "details": f"Investimento R${investment:.2f} com economia de R${monthly_savings:.2f}/mês: Payback em {round(payback_months, 1)} meses | Em {months} meses: Economia total R${round(total_savings, 2)} | ROI: {round(roi_percent, 2)}%"
+        }
+    except Exception as e:
+        logger.error(f"Error in ROI/Payback: {e}")
+        return {"error": str(e)}

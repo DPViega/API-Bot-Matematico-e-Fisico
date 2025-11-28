@@ -1,0 +1,49 @@
+Entendi o recado! Nada de JSON, nada de código. Vamos para o **texto direto**, pronto para você copiar e colar no chat do seu bot para testar.
+
+Aqui estão os 10 cenários de matemática industrial, mastigadinhos:
+
+---
+
+### 1. Eficácia Geral (OEE)
+* **Copie e mande pro bot:** "Calcule o OEE sabendo que: Tempo Operacional = 450 min, Produção Real = 4200 peças, Ciclo Ideal = 0.1 min/peça, Peças Ruins = 120."
+* **Resposta que ele deve dar:** **90.66%** (ou 0.9066).
+
+### 2. Estoque (Lote Econômico)
+* **Copie e mande pro bot:** "Calcule o Lote Econômico de Compra (EOQ) onde a Demanda Anual é 2000, o Custo do Pedido é 50 e o Custo de Manutenção é 2."
+* **Resposta que ele deve dar:** **316 unidades**.
+
+### 3. Lucro Máximo (Otimização)
+* **Copie e mande pro bot:** "Maximize o Lucro Z = 30x + 50y sujeito à restrição de tempo 2x + 5y <= 100. Qual a quantidade ideal de x e y?"
+* **Resposta que ele deve dar:** Produzir **50 unidades de x** e **0 de y** (Lucro total: R$ 1.500).
+
+### 4. Qualidade (Cpk)
+* **Copie e mande pro bot:** "Calcule o índice Cpk para um processo com Média=10.1, Sigma=0.1, Limite Superior (USL)=10.5 e Limite Inferior (LSL)=9.5."
+* **Resposta que ele deve dar:** **1.33**.
+
+### 5. Corte de Material (Desperdício)
+* **Copie e mande pro bot:** "Quantos discos de diâmetro 0.5m cabem numa chapa de 2x1m e qual a área de desperdício em metros quadrados?"
+* **Resposta que ele deve dar:** Cabem **8 discos** e sobram **0.43 m²**.
+
+### 6. Manutenção (MTBF)
+* **Copie e mande pro bot:** "Calcule o MTBF e a Disponibilidade. Tempo Total = 1000h, Número de Falhas = 5, Tempo de Reparo Total = 50h."
+* **Resposta que ele deve dar:** MTBF de **190 horas** e Disponibilidade de **95%**.
+
+### 7. Conta de Luz (Energia)
+* **Copie e mande pro bot:** "Qual o custo mensal de energia de um motor de 30kW que opera 8h/dia durante 22 dias, com tarifa de R$ 0,85/kWh?"
+* **Resposta que ele deve dar:** **R$ 4.488,00**.
+
+### 8. Ritmo de Linha (Takt Time)
+* **Copie e mande pro bot:** "Calcule o Takt Time. Demanda diária = 480 peças. Turno de 8 horas com 40 minutos de pausas."
+* **Resposta que ele deve dar:** **0,916 minutos** (ou 55 segundos) por peça.
+
+### 9. Química (Diluição)
+* **Copie e mande pro bot:** "Tenho 100L de solução a 50%. Qual deve ser o volume final para atingir concentração de 20%?"
+* **Resposta que ele deve dar:** Volume final de **250 Litros**.
+
+### 10. Investimento (ROI e Payback)
+* **Copie e mande pro bot:** "Em quantos meses terei o Payback simples de um robô que custou 200k e economiza 15k/mês? E qual o ROI em 2 anos (24 meses)?"
+* **Resposta que ele deve dar:** Payback em **13,3 meses** e ROI de **80%**.
+
+---
+
+Assim ficou melhor para você testar?

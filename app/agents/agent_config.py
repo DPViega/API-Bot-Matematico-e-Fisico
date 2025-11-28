@@ -13,7 +13,7 @@ from app.agents.advanced_calculator import (
     calculate_percentage, fraction_sum, rule_of_three, first_degree_equation,
     convert_units, circle_area, cubic_volume, pythagorean_theorem,
     trigonometric_ratio, compound_interest, simple_interest, sac_amortization,
-    average, standard_deviation, combination
+    average, standard_deviation, combination, energy_cost, takt_time, dilution, roi_and_payback
 )
 
 logger = logging.getLogger(__name__)
@@ -193,8 +193,8 @@ class SimpleAgent:
                 logger.error(f"Error in OEE calculation: {e}")
         
         # Pattern: EOQ/LEC calculation
-        # "Calcule EOQ: Demanda Anual = 2000, Custo do Pedido = 50, Custo de Manutenção = 2"
-        pattern_eoq = r'(?:calcul[ae].*?)?(?:EOQ|LEC|lote\s+econômico).*?(?:demanda\s+anual|demanda)\s*[=:]?\s*(\d+\.?\d*)\s*.*?(?:custo\s+(?:do\s+)?pedido|custo.*?pedido)\s*[=:]?\s*(\d+\.?\d*)\s*.*?(?:custo\s+(?:de\s+)?(?:manutenção|armazen[ae]gem|estoque))\s*[=:]?\s*(\d+\.?\d*)'
+        # "Demanda Anual é 2000, Custo do Pedido é 50 e Custo de Manutenção é 2"
+        pattern_eoq = r'demanda.*?(\d+)\D+custo.*?pedido.*?(\d+)\D+custo.*?manutenção.*?(\d+)'
         match = re.search(pattern_eoq, message, re.IGNORECASE | re.DOTALL)
         if match:
             demand, order_cost, holding_cost = match.groups()
@@ -209,9 +209,25 @@ class SimpleAgent:
             except Exception as e:
                 logger.error(f"Error in EOQ calculation: {e}")
         
-        # Pattern: Desperdício/Waste calculation
-        # "Calcule desperdício: Total Produzido = 5000, Defeituosas = 150"
-        pattern_waste = r'(?:calcul[ae].*?)?(?:desperdício|waste).*?(?:total\s+produzido|produzido)\s*[=:]?\s*(\d+\.?\d*).*?(?:defeituosas?|defeitos?|ruins)\s*[=:]?\s*(\d+\.?\d*)'
+        # Pattern: Desperdício/Waste calculation & Discos em chapa
+        # "Discos diâmetro 0.5m na chapa 2x1m" ou "Total Produzido = 5000, Defeituosas = 150"
+        pattern_waste_discos = r'discos?.*?diâmetro.*?(\d+\.?\d*)\s*m.*?chapa.*?(\d+)x(\d+)'
+        pattern_waste = r'(?:desperdício|waste).*?(?:total\s+produzido|produzido)\s*[=:]?\s*(\d+\.?\d*).*?(?:defeituosas?|defeitos?|ruins)\s*[=:]?\s*(\d+\.?\d*)'
+        
+        # Try discos first
+        match = re.search(pattern_waste_discos, message, re.IGNORECASE | re.DOTALL)
+        if match:
+            disc_diameter, width, height = match.groups()
+            disc_d = float(disc_diameter)
+            chapa_w, chapa_h = float(width), float(height)
+            disc_radius = disc_d / 2
+            disc_area = 3.14159 * (disc_radius ** 2)
+            chapa_area = chapa_w * chapa_h
+            num_discs = int((chapa_w / disc_d) * (chapa_h / disc_d))
+            waste_area = chapa_area - (num_discs * disc_area)
+            return f"Cabem {num_discs} discos de {disc_d}m de diâmetro na chapa {chapa_w}x{chapa_h}m | Área utilizada: {round(num_discs * disc_area, 2)}m² | Desperdício: {round(waste_area, 2)}m²"
+        
+        # Then try standard waste
         match = re.search(pattern_waste, message, re.IGNORECASE | re.DOTALL)
         if match:
             total, defects = match.groups()
@@ -226,11 +242,11 @@ class SimpleAgent:
                 logger.error(f"Error in waste calculation: {e}")
         
         # Pattern: Cpk calculation
-        # "Calcule Cpk: LSL = 4.5, USL = 5.5, Média = 5.0, Desvio = 0.2"
-        pattern_cpk = r'(?:calcul[ae].*?)?CPK.*?(?:LSL|inferior|limite.*?inferior)\s*[=:]?\s*(-?\d+\.?\d*).*?(?:USL|superior|limite.*?superior)\s*[=:]?\s*(-?\d+\.?\d*).*?(?:média|mean)\s*[=:]?\s*(-?\d+\.?\d*).*?(?:desvio|std|σ)\s*[=:]?\s*(\d+\.?\d*)'
+        # "Média=10.1, Sigma=0.1, USL=10.5, LSL=9.5"
+        pattern_cpk = r'média.*?(\d+\.?\d*)\D+sigma.*?(\d+\.?\d*)\D+USL.*?(\d+\.?\d*)\D+LSL.*?(\d+\.?\d*)'
         match = re.search(pattern_cpk, message, re.IGNORECASE | re.DOTALL)
         if match:
-            lsl, usl, mean, std = match.groups()
+            mean, std, usl, lsl = match.groups()
             try:
                 result = calculate_cpk(
                     lower_spec=float(lsl),
@@ -244,11 +260,11 @@ class SimpleAgent:
                 logger.error(f"Error in Cpk calculation: {e}")
         
         # Pattern: Simple Linear Programming
-        # "Otimize produção: Produto A lucro R$30, 2 horas; Produto B lucro R$50, 5 horas; Disponível 100 horas"
-        pattern_lp = r'(?:otimiz[ae]|programação\s+linear).*?(?:produto\s+A|A).*?lucro\s*[=:]?\s*(\d+\.?\d*).*?(\d+\.?\d*)\s*(?:horas?).*?(?:produto\s+B|B).*?lucro\s*[=:]?\s*(\d+\.?\d*).*?(\d+\.?\d*)\s*(?:horas?).*?(?:disponível|total|horas?\s+(?:disponível|totais?))\s*[=:]?\s*(\d+\.?\d*)'
+        # "Z = 30x + 50y sujeito 2x + 5y <= 100"
+        pattern_lp = r'Z.*?(\d+)x.*?(\d+)y.*?(\d+)x.*?(\d+)y.*?(\d+)'
         match = re.search(pattern_lp, message, re.IGNORECASE | re.DOTALL)
         if match:
-            profit_a, hours_a, profit_b, hours_b, avail_hours = match.groups()
+            profit_a, profit_b, hours_a, hours_b, avail_hours = match.groups()
             try:
                 result = calculate_simple_linear_programming(
                     product_a_profit=float(profit_a),
@@ -444,6 +460,58 @@ class SimpleAgent:
                     return result["details"]
             except Exception as e:
                 logger.error(f"Error in combination: {e}")
+        
+        # Pattern: Energia "Motor 30kW opera 8h/dia por 22 dias, tarifa R$ 0,85"
+        pattern_energy = r'(\d+)\s*kW.*?(\d+)\s*h.*?(\d+)\s+dias?.*?R\$\s*([\d,\.]+)'
+        match = re.search(pattern_energy, message, re.IGNORECASE)
+        if match:
+            power, hours_day, num_days, rate_str = match.groups()
+            try:
+                rate = float(rate_str.replace(',', '.'))
+                result = energy_cost(float(power), float(hours_day), int(num_days), rate)
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in energy cost: {e}")
+        
+        # Pattern: Takt Time "Demanda 480 peças, turno 8h com 40 pausas"
+        pattern_takt = r'(?:takt\s+time|demanda).*?(\d+\.?\d*)\s*peça?.*?(\d+\.?\d*)\s*(?:h|hora).*?(\d+\.?\d*)\s*(?:pausa|minuto)'
+        match = re.search(pattern_takt, message, re.IGNORECASE)
+        if match:
+            demand, shift, break_min = match.groups()
+            try:
+                result = takt_time(int(float(demand)), int(float(shift)), int(float(break_min)))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in takt time: {e}")
+        
+        # Pattern: Diluição "100L a 50%, diluir para 20%"
+        pattern_dilut = r'(\d+\.?\d*)\s*[L|l].*?(\d+\.?\d*)\s*%.*?(\d+\.?\d*)\s*%'
+        match = re.search(pattern_dilut, message, re.IGNORECASE)
+        if match:
+            volume, conc1, conc2 = match.groups()
+            try:
+                result = dilution(float(volume), float(conc1), float(conc2))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in dilution: {e}")
+        
+        # Pattern: ROI e Payback "Robô 200k, economiza 15k/mês, calcule payback e ROI em 24 meses"
+        pattern_roi = r'(?:robô|investimento|custo).*?(\d+)\s*k?.*?(?:economiza?|poupança?).*?(\d+)\s*k?.*?(?:meses?|payback).*?(\d+)?'
+        match = re.search(pattern_roi, message, re.IGNORECASE)
+        if match:
+            groups = match.groups()
+            investment = float(groups[0]) * (1000 if 'k' in message[max(0, message.find(groups[0])-5):message.find(groups[0])+5].lower() else 1)
+            monthly = float(groups[1]) * (1000 if 'k' in message[max(0, message.find(groups[1])-5):message.find(groups[1])+5].lower() else 1)
+            months = int(float(groups[2])) if len(groups) > 2 and groups[2] else 24
+            try:
+                result = roi_and_payback(investment, monthly, months)
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in ROI/Payback: {e}")
         
         if expressions:
             calcs = []
