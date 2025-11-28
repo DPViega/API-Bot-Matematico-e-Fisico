@@ -4,6 +4,18 @@ O bot **interpreta melhor quando você estrutura as perguntas de forma clara e e
 
 ---
 
+## 🌍 IDIOMAS SUPORTADOS
+
+O bot entende automaticamente os seguintes idiomas:
+- 🇧🇷 **Português Brasileiro** (PT-BR)
+- 🇬🇧 **English** (US/UK)
+- 🇪🇸 **Español** (Spanish)
+- 🇫🇷 **Français** (French)
+
+✅ **Bot detecta automaticamente seu idioma e responde na mesma língua!**
+
+---
+
 ## ✨ 4 REGRAS DE OURO
 
 ### 1️⃣ **USE PALAVRAS-CHAVE CLARAS**

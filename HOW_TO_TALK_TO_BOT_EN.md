@@ -4,6 +4,18 @@ The bot **interprets better when you structure questions clearly and specificall
 
 ---
 
+## 🌍 SUPPORTED LANGUAGES
+
+The bot automatically understands the following languages:
+- 🇧🇷 **Português Brasileiro** (Brazilian Portuguese)
+- 🇬🇧 **English** (US/UK)
+- 🇪🇸 **Español** (Spanish)
+- 🇫🇷 **Français** (French)
+
+✅ **Bot automatically detects your language and responds in the same language!**
+
+---
+
 ## ✨ 4 GOLDEN RULES
 
 ### 1️⃣ **USE CLEAR KEYWORDS**
