@@ -100,7 +100,7 @@ class SimpleAgent:
             receita, custos = match.groups()
             expr = f"{receita}-{custos}"
             expressions.append(expr)
-            results_text.append("Cálculo de lucro: ")
+            results_text.append(("Cálculo de lucro", f"O lucro é de {expr.replace('-', ' - ')} = "))
         
         # Pattern: "X dividido por Y pessoas"
         pattern_div = r'(\d+)\s+(?:reais?)?\s+(?:.*?)?dividid[o|a]\s+(?:entre|por)\s+(\d+)'
@@ -109,7 +109,7 @@ class SimpleAgent:
             valor, pessoas = match.groups()
             expr = f"{valor}/{pessoas}"
             expressions.append(expr)
-            results_text.append("Divisão: ")
+            results_text.append(("Divisão", f"Por pessoa: {expr} = "))
         
         # Pattern: "investimento X teve retorno Y" -> Y - X
         pattern_roi = r'investimento\s+(?:de)?\s+(\d+).*?retorno\s+(?:de)?\s+(\d+)'
@@ -118,15 +118,51 @@ class SimpleAgent:
             invest, retorno = match.groups()
             expr = f"{retorno}-{invest}"
             expressions.append(expr)
-            results_text.append("Lucro do investimento: ")
+            results_text.append(("Lucro do investimento", f"O lucro do investimento é de {expr.replace('-', ' - ')} = "))
+        
+        # Pattern: "empresa cresce X vezes por ano durante Y anos" -> pow(X, Y)
+        pattern_growth = r'(?:empresa\s+)?cresce?\s+(\d+\.?\d*)\s*(?:vezes?|x)\s+(?:por\s+ano\s+)?durante\s+(\d+)\s+anos?'
+        match = re.search(pattern_growth, message, re.IGNORECASE)
+        if match:
+            growth_rate, years = match.groups()
+            expr = f"pow({growth_rate}, {years})"
+            expressions.append(expr)
+            results_text.append(("Crescimento", f"A empresa cresceu "))
+        
+        # Pattern: "X crescimento por Y períodos/anos/meses"
+        pattern_growth2 = r'(\d+\.?\d*)\s*%?\s+(?:de\s+)?crescimento\s+(?:durante|em)\s+(\d+)\s+(?:anos|meses|períodos)'
+        match = re.search(pattern_growth2, message, re.IGNORECASE)
+        if match:
+            rate, periods = match.groups()
+            # Converter percentual para multiplicador: 10% = 1.1
+            multiplier = 1 + (float(rate) / 100)
+            expr = f"pow({multiplier}, {periods})"
+            expressions.append(expr)
+            results_text.append(("Crescimento composto", f"Com crescimento de {rate}%, o valor cresceu "))
         
         if expressions:
             calcs = []
             for i, expr in enumerate(expressions):
                 try:
                     result = math_calculator(expr)
-                    prefix = results_text[i] if i < len(results_text) else ""
-                    calcs.append(f"{prefix}{expr} = {result}")
+                    
+                    # Montar resposta contextualizada
+                    if i < len(results_text):
+                        prefix_info = results_text[i]
+                        if isinstance(prefix_info, tuple):
+                            context, prefix = prefix_info
+                            # Adicionar contexto à resposta
+                            if "cresceu" in prefix.lower():
+                                calcs.append(f"{prefix}{result}x mais")
+                            elif "crescimento" in prefix.lower():
+                                calcs.append(f"{prefix}{result}x")
+                            else:
+                                calcs.append(f"{prefix}{result}")
+                        else:
+                            calcs.append(f"{prefix_info}{expr} = {result}")
+                    else:
+                        calcs.append(f"{expr} = {result}")
+                        
                 except Exception as e:
                     logger.error(f"Error calculating {expr}: {e}")
             
