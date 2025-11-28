@@ -1,9 +1,14 @@
 """Configuration for the AI agent"""
 import logging
+import re
 from typing import Optional
 
 from app.core.config import settings
 from app.agents.tools import math_calculator
+from app.agents.industrial_calculator import (
+    calculate_oee, calculate_eoq, calculate_cpk, 
+    calculate_waste, calculate_simple_linear_programming
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +38,8 @@ class SimpleAgent:
         math_keywords = ['quanto', 'calcul', 'raiz', 'elevado', 'dividido', 'multiplicado', 
                         'é', '=', '+', '-', '*', '/', 'potência', 'sqrt', 'pow', 
                         'lucro', 'receita', 'custos', 'despesa', 'investimento', 'retorno',
-                        'margem', 'desconto', 'juros', 'crescimento', 'cresce', 'percentual', '%', 'vezes']
+                        'margem', 'desconto', 'juros', 'crescimento', 'cresce', 'percentual', '%', 'vezes',
+                        'oee', 'eoq', 'cpk', 'desperdício', 'defeituosa', 'programação', 'linear', 'lote', 'econômico']
         
         is_math = any(keyword in message_lower for keyword in math_keywords)
         
@@ -139,6 +145,95 @@ class SimpleAgent:
             expr = f"pow({multiplier}, {periods})"
             expressions.append(expr)
             results_text.append(("Crescimento composto", f"Com crescimento de {rate}%, o valor cresceu "))
+        
+        # Pattern: OEE calculation
+        # "Calcule OEE: Tempo Operacional = 450 min, Produção Real = 4200 peças, Ciclo Ideal = 0.1 min/peça, Peças Ruins = 120"
+        pattern_oee = r'(?:calcul[ae].*?)?OEE.*?(?:tempo\s+operacional|operacional|operação)\s*[=:]?\s*(\d+\.?\d*)\s*(?:min)?.*?(?:produção\s+real|real)\s*[=:]?\s*(\d+\.?\d*)\s*(?:peças)?.*?(?:ciclo\s+ideal|ideal|taxa.*?ideal)\s*[=:]?\s*(\d+\.?\d*)\s*(?:min)?.*?(?:peças?\s+(?:ruins|defeituosas?)|defeituosas?|ruins)\s*[=:]?\s*(\d+\.?\d*)'
+        match = re.search(pattern_oee, message, re.IGNORECASE | re.DOTALL)
+        if match:
+            op_time, prod_real, cycle_ideal, defects = match.groups()
+            try:
+                result = calculate_oee(
+                    available_time=float(op_time),
+                    planned_time=float(op_time),  # Assumindo 100% disponibilidade
+                    production_real=float(prod_real),
+                    production_ideal_rate=1/float(cycle_ideal),
+                    defects=float(defects)
+                )
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in OEE calculation: {e}")
+        
+        # Pattern: EOQ/LEC calculation
+        # "Calcule EOQ: Demanda Anual = 2000, Custo do Pedido = 50, Custo de Manutenção = 2"
+        pattern_eoq = r'(?:calcul[ae].*?)?(?:EOQ|LEC|lote\s+econômico).*?(?:demanda\s+anual|demanda)\s*[=:]?\s*(\d+\.?\d*)\s*.*?(?:custo\s+(?:do\s+)?pedido|custo.*?pedido)\s*[=:]?\s*(\d+\.?\d*)\s*.*?(?:custo\s+(?:de\s+)?(?:manutenção|armazen[ae]gem|estoque))\s*[=:]?\s*(\d+\.?\d*)'
+        match = re.search(pattern_eoq, message, re.IGNORECASE | re.DOTALL)
+        if match:
+            demand, order_cost, holding_cost = match.groups()
+            try:
+                result = calculate_eoq(
+                    annual_demand=float(demand),
+                    ordering_cost=float(order_cost),
+                    holding_cost=float(holding_cost)
+                )
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in EOQ calculation: {e}")
+        
+        # Pattern: Desperdício/Waste calculation
+        # "Calcule desperdício: Total Produzido = 5000, Defeituosas = 150"
+        pattern_waste = r'(?:calcul[ae].*?)?(?:desperdício|waste).*?(?:total\s+produzido|produzido)\s*[=:]?\s*(\d+\.?\d*).*?(?:defeituosas?|defeitos?|ruins)\s*[=:]?\s*(\d+\.?\d*)'
+        match = re.search(pattern_waste, message, re.IGNORECASE | re.DOTALL)
+        if match:
+            total, defects = match.groups()
+            try:
+                result = calculate_waste(
+                    total_produced=float(total),
+                    defective=float(defects)
+                )
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in waste calculation: {e}")
+        
+        # Pattern: Cpk calculation
+        # "Calcule Cpk: LSL = 4.5, USL = 5.5, Média = 5.0, Desvio = 0.2"
+        pattern_cpk = r'(?:calcul[ae].*?)?CPK.*?(?:LSL|inferior|limite.*?inferior)\s*[=:]?\s*(-?\d+\.?\d*).*?(?:USL|superior|limite.*?superior)\s*[=:]?\s*(-?\d+\.?\d*).*?(?:média|mean)\s*[=:]?\s*(-?\d+\.?\d*).*?(?:desvio|std|σ)\s*[=:]?\s*(\d+\.?\d*)'
+        match = re.search(pattern_cpk, message, re.IGNORECASE | re.DOTALL)
+        if match:
+            lsl, usl, mean, std = match.groups()
+            try:
+                result = calculate_cpk(
+                    lower_spec=float(lsl),
+                    upper_spec=float(usl),
+                    mean=float(mean),
+                    std_dev=float(std)
+                )
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in Cpk calculation: {e}")
+        
+        # Pattern: Simple Linear Programming
+        # "Otimize produção: Produto A lucro R$30, 2 horas; Produto B lucro R$50, 5 horas; Disponível 100 horas"
+        pattern_lp = r'(?:otimiz[ae]|programação\s+linear).*?(?:produto\s+A|A).*?lucro\s*[=:]?\s*(\d+\.?\d*).*?(\d+\.?\d*)\s*(?:horas?).*?(?:produto\s+B|B).*?lucro\s*[=:]?\s*(\d+\.?\d*).*?(\d+\.?\d*)\s*(?:horas?).*?(?:disponível|total|horas?\s+(?:disponível|totais?))\s*[=:]?\s*(\d+\.?\d*)'
+        match = re.search(pattern_lp, message, re.IGNORECASE | re.DOTALL)
+        if match:
+            profit_a, hours_a, profit_b, hours_b, avail_hours = match.groups()
+            try:
+                result = calculate_simple_linear_programming(
+                    product_a_profit=float(profit_a),
+                    product_a_hours=float(hours_a),
+                    product_b_profit=float(profit_b),
+                    product_b_hours=float(hours_b),
+                    available_hours=float(avail_hours)
+                )
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in linear programming: {e}")
         
         if expressions:
             calcs = []
