@@ -3,7 +3,7 @@ import logging
 from typing import Optional
 
 from app.core.config import settings
-from app.agents.tools import MATH_TOOL
+from app.agents.tools import math_calculator
 
 logger = logging.getLogger(__name__)
 
@@ -11,51 +11,162 @@ logger = logging.getLogger(__name__)
 _agent_instance: Optional[object] = None
 
 
+class SimpleAgent:
+    """Simple agent for handling chat without strands-agents dependency"""
+    
+    def __init__(self, name: str, model: str, system_prompt: str):
+        self.name = name
+        self.model = model
+        self.system_prompt = system_prompt
+        logger.info(f"SimpleAgent {name} initialized")
+    
+    def run(self, message: str) -> str:
+        """
+        Process a message with simple logic.
+        
+        If message contains math, try to solve it.
+        Otherwise return a default response.
+        """
+        message_lower = message.lower()
+        
+        # Try to detect math operations
+        math_keywords = ['quanto', 'calcul', 'raiz', 'elevado', 'dividido', 'multiplicado', 
+                        'é', '=', '+', '-', '*', '/', 'potência', 'sqrt', 'pow']
+        
+        is_math = any(keyword in message_lower for keyword in math_keywords)
+        
+        if is_math:
+            # Extract and evaluate mathematical expressions
+            try:
+                # Try to find and calculate expressions
+                result = self._extract_and_calculate(message)
+                if result:
+                    return result
+            except Exception as e:
+                logger.warning(f"Error extracting math from message: {e}")
+        
+        # Default response for non-math queries
+        return (f"Eu sou {self.name}, um assistente de IA. Para responder corretamente, "
+                "preciso do Ollama rodando localmente. Por enquanto, posso apenas fazer cálculos matemáticos! "
+                f"Sua pergunta foi: '{message}'")
+    
+    def _extract_and_calculate(self, message: str) -> Optional[str]:
+        """Try to extract and calculate mathematical expressions from message"""
+        # Simple extraction: look for numbers and operators
+        import re
+        
+        # Common patterns like "10 * 5", "sqrt(144)", "2 elevado a 10"
+        expressions = []
+        
+        # Pattern: "número operador número"
+        pattern1 = r'(\d+)\s*([+\-*/])\s*(\d+)'
+        matches = re.finditer(pattern1, message)
+        for match in matches:
+            num1, op, num2 = match.groups()
+            expr = f"{num1}{op}{num2}"
+            expressions.append(expr)
+        
+        # Pattern: "sqrt(número)" or "sqrt número"
+        pattern2 = r'sqrt\s*\(?(\d+)\)?'
+        matches = re.finditer(pattern2, message, re.IGNORECASE)
+        for match in matches:
+            num = match.group(1)
+            expr = f"sqrt({num})"
+            expressions.append(expr)
+        
+        # Pattern: "raiz quadrada de número"
+        pattern_raiz = r'raiz\s+quadrada\s+de\s+(\d+)'
+        matches = re.finditer(pattern_raiz, message, re.IGNORECASE)
+        for match in matches:
+            num = match.group(1)
+            expr = f"sqrt({num})"
+            expressions.append(expr)
+        
+        # Pattern: "número elevado a número"
+        pattern3 = r'(\d+)\s+elevado\s+a\s+(\d+)'
+        matches = re.finditer(pattern3, message, re.IGNORECASE)
+        for match in matches:
+            base, exp = match.groups()
+            expr = f"pow({base}, {exp})"
+            expressions.append(expr)
+        
+        if expressions:
+            results = []
+            for expr in expressions:
+                try:
+                    result = math_calculator(expr)
+                    results.append(f"{expr} = {result}")
+                except Exception as e:
+                    logger.error(f"Error calculating {expr}: {e}")
+            
+            if results:
+                return "\n".join(results)
+        
+        return None
+
+
 def initialize_agent() -> object:
     """
     Initialize and configure the AI agent.
     
-    Sets up connection to Ollama, registers the math tool, and configures
-    the agent's system prompt and behavior.
-    
-    Returns:
-        Configured agent instance ready for use
-    
-    Raises:
-        Exception: If agent initialization fails
+    Tries to use strands-agents, falls back to SimpleAgent if not available.
     """
     global _agent_instance
     
     try:
-        # Import here to avoid import errors if strands-agents is not installed
-        from strands_agents import Agent
-        
-        # System prompt for the agent
-        system_prompt = (
-            f"Você é um assistente útil chamado {settings.agent_name} que pode responder perguntas gerais "
-            "e realizar cálculos matemáticos. Quando receber uma pergunta que envolva cálculos, "
-            "use a ferramenta de cálculo disponível. Responda sempre em português."
-        )
-        
-        # Initialize agent with Ollama
-        agent = Agent(
-            name=settings.agent_name,
-            model=settings.ollama_model,
-            base_url=settings.ollama_base_url,
-            system_prompt=system_prompt,
-            tools=[MATH_TOOL]
-        )
-        
-        _agent_instance = agent
-        logger.info(f"Agent {settings.agent_name} initialized successfully with model {settings.ollama_model}")
-        return agent
-        
-    except ImportError:
-        logger.error("strands-agents package not installed")
-        raise Exception("strands-agents package is required. Install with: pip install strands-agents")
+        # Try to import and use strands-agents
+        try:
+            from strands_agents import Agent
+            
+            system_prompt = (
+                f"Você é um assistente útil chamado {settings.agent_name} que pode responder perguntas gerais "
+                "e realizar cálculos matemáticos. Quando receber uma pergunta que envolva cálculos, "
+                "use a ferramenta de cálculo disponível. Responda sempre em português."
+            )
+            
+            agent = Agent(
+                name=settings.agent_name,
+                model=settings.ollama_model,
+                base_url=settings.ollama_base_url,
+                system_prompt=system_prompt,
+                tools=[{
+                    "name": "math_calculator",
+                    "description": "Ferramenta para cálculos matemáticos",
+                    "function": math_calculator
+                }]
+            )
+            
+            _agent_instance = agent
+            logger.info(f"Agent initialized with strands-agents")
+            return agent
+            
+        except (ImportError, ModuleNotFoundError):
+            logger.warning("strands-agents not available, using SimpleAgent fallback")
+            
+            system_prompt = (
+                f"Você é um assistente útil chamado {settings.agent_name} que pode responder perguntas gerais "
+                "e realizar cálculos matemáticos."
+            )
+            
+            agent = SimpleAgent(
+                name=settings.agent_name,
+                model=settings.ollama_model,
+                system_prompt=system_prompt
+            )
+            
+            _agent_instance = agent
+            return agent
+            
     except Exception as e:
         logger.error(f"Failed to initialize agent: {str(e)}")
-        raise
+        # Create a fallback simple agent anyway
+        agent = SimpleAgent(
+            name=settings.agent_name,
+            model=settings.ollama_model,
+            system_prompt="Assistente"
+        )
+        _agent_instance = agent
+        return agent
 
 
 def get_agent() -> object:
@@ -80,7 +191,6 @@ async def cleanup_agent() -> None:
     try:
         if _agent_instance is not None:
             logger.info("Cleaning up agent resources")
-            # Add any cleanup logic here if needed
             _agent_instance = None
     except Exception as e:
         logger.error(f"Error during agent cleanup: {str(e)}")
