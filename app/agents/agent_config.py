@@ -13,7 +13,8 @@ from app.agents.advanced_calculator import (
     calculate_percentage, fraction_sum, rule_of_three, first_degree_equation,
     convert_units, circle_area, cubic_volume, pythagorean_theorem,
     trigonometric_ratio, compound_interest, simple_interest, sac_amortization,
-    average, standard_deviation, combination, energy_cost, takt_time, dilution, roi_and_payback
+    average, standard_deviation, combination, energy_cost, takt_time, dilution, roi_and_payback,
+    weighted_average_price
 )
 
 logger = logging.getLogger(__name__)
@@ -512,6 +513,22 @@ class SimpleAgent:
                     return result["details"]
             except Exception as e:
                 logger.error(f"Error in ROI/Payback: {e}")
+        
+        # Pattern: Preço médio ponderado "Lote 1: 500 unidades a R$ 10,00. Lote 2: 300 unidades a R$ 15,00"
+        pattern_wavg = r'Lote.*?(\d+)\s*unidades?.*?R\$\s*([\d,\.]+)'
+        matches = re.findall(pattern_wavg, message, re.IGNORECASE)
+        if matches and len(matches) > 0:
+            try:
+                items = []
+                for qty_str, price_str in matches:
+                    qty = float(qty_str)
+                    price = float(price_str.replace(',', '.').rstrip('.'))
+                    items.append((qty, price))
+                result = weighted_average_price(items)
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in weighted average price: {e}")
         
         if expressions:
             calcs = []

@@ -313,6 +313,30 @@ def dilution(initial_volume: float, initial_concentration: float, final_concentr
         return {"error": str(e)}
 
 
+def weighted_average_price(items: list) -> Dict:
+    """Calcula preço médio ponderado: (qty1×price1 + qty2×price2) / (qty1+qty2)"""
+    try:
+        if not items or len(items) == 0:
+            return {"error": "Nenhum item fornecido"}
+        
+        total_qty = sum(qty for qty, _ in items)
+        weighted_sum = sum(qty * price for qty, price in items)
+        avg_price = weighted_sum / total_qty if total_qty > 0 else 0
+        
+        details = f"Preço médio ponderado: R$ {round(avg_price, 2)}"
+        for i, (qty, price) in enumerate(items):
+            details += f" | Lote {i+1}: {qty} un × R$ {price:.2f}"
+        
+        return {
+            "average_price": round(avg_price, 2),
+            "total_quantity": total_qty,
+            "details": details
+        }
+    except Exception as e:
+        logger.error(f"Error in weighted average price: {e}")
+        return {"error": str(e)}
+
+
 def roi_and_payback(investment: float, monthly_savings: float, months: int) -> Dict:
     """Calcula ROI e Payback"""
     try:
