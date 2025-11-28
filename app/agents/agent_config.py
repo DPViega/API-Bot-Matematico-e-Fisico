@@ -31,7 +31,9 @@ class SimpleAgent:
         
         # Try to detect math operations
         math_keywords = ['quanto', 'calcul', 'raiz', 'elevado', 'dividido', 'multiplicado', 
-                        'é', '=', '+', '-', '*', '/', 'potência', 'sqrt', 'pow']
+                        'é', '=', '+', '-', '*', '/', 'potência', 'sqrt', 'pow', 
+                        'lucro', 'receita', 'custos', 'despesa', 'investimento', 'retorno',
+                        'margem', 'desconto', 'juros', 'crescimento', 'percentual', '%']
         
         is_math = any(keyword in message_lower for keyword in math_keywords)
         
@@ -57,6 +59,7 @@ class SimpleAgent:
         
         # Common patterns like "10 * 5", "sqrt(144)", "2 elevado a 10"
         expressions = []
+        results_text = []
         
         # Pattern: "número operador número"
         pattern1 = r'(\d+)\s*([+\-*/])\s*(\d+)'
@@ -90,17 +93,45 @@ class SimpleAgent:
             expr = f"pow({base}, {exp})"
             expressions.append(expr)
         
+        # Pattern: Business context - "receita X e custos Y" -> X - Y
+        pattern_lucro = r'receita\s+(?:é|de)?\s+(\d+).*?custos?\s+(?:são|de)?\s+(\d+)'
+        match = re.search(pattern_lucro, message, re.IGNORECASE)
+        if match:
+            receita, custos = match.groups()
+            expr = f"{receita}-{custos}"
+            expressions.append(expr)
+            results_text.append("Cálculo de lucro: ")
+        
+        # Pattern: "X dividido por Y pessoas"
+        pattern_div = r'(\d+)\s+(?:reais?)?\s+(?:.*?)?dividid[o|a]\s+(?:entre|por)\s+(\d+)'
+        match = re.search(pattern_div, message, re.IGNORECASE)
+        if match:
+            valor, pessoas = match.groups()
+            expr = f"{valor}/{pessoas}"
+            expressions.append(expr)
+            results_text.append("Divisão: ")
+        
+        # Pattern: "investimento X teve retorno Y" -> Y - X
+        pattern_roi = r'investimento\s+(?:de)?\s+(\d+).*?retorno\s+(?:de)?\s+(\d+)'
+        match = re.search(pattern_roi, message, re.IGNORECASE)
+        if match:
+            invest, retorno = match.groups()
+            expr = f"{retorno}-{invest}"
+            expressions.append(expr)
+            results_text.append("Lucro do investimento: ")
+        
         if expressions:
-            results = []
-            for expr in expressions:
+            calcs = []
+            for i, expr in enumerate(expressions):
                 try:
                     result = math_calculator(expr)
-                    results.append(f"{expr} = {result}")
+                    prefix = results_text[i] if i < len(results_text) else ""
+                    calcs.append(f"{prefix}{expr} = {result}")
                 except Exception as e:
                     logger.error(f"Error calculating {expr}: {e}")
             
-            if results:
-                return "\n".join(results)
+            if calcs:
+                return "\n".join(calcs)
         
         return None
 
