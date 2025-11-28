@@ -33,7 +33,7 @@ class SimpleAgent:
         math_keywords = ['quanto', 'calcul', 'raiz', 'elevado', 'dividido', 'multiplicado', 
                         'é', '=', '+', '-', '*', '/', 'potência', 'sqrt', 'pow', 
                         'lucro', 'receita', 'custos', 'despesa', 'investimento', 'retorno',
-                        'margem', 'desconto', 'juros', 'crescimento', 'percentual', '%']
+                        'margem', 'desconto', 'juros', 'crescimento', 'cresce', 'percentual', '%', 'vezes']
         
         is_math = any(keyword in message_lower for keyword in math_keywords)
         
@@ -121,7 +121,7 @@ class SimpleAgent:
             results_text.append(("Lucro do investimento", f"O lucro do investimento é de {expr.replace('-', ' - ')} = "))
         
         # Pattern: "empresa cresce X vezes por ano durante Y anos" -> pow(X, Y)
-        pattern_growth = r'(?:empresa\s+)?cresce?\s+(\d+\.?\d*)\s*(?:vezes?|x)\s+(?:por\s+ano\s+)?durante\s+(\d+)\s+anos?'
+        pattern_growth = r'cresce\s+(\d+\.?\d*)\s*[x×]\s+(?:por\s+)?ano\s+durante\s+(\d+)\s+anos?'
         match = re.search(pattern_growth, message, re.IGNORECASE)
         if match:
             growth_rate, years = match.groups()
