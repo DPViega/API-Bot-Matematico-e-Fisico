@@ -16,6 +16,7 @@ from app.agents.advanced_calculator import (
     average, standard_deviation, combination, energy_cost, takt_time, dilution, roi_and_payback,
     weighted_average_price
 )
+from app.agents.all_calculators import route_calculator, CertaintyValidator
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +72,16 @@ class SimpleAgent:
     
     def _extract_and_calculate(self, message: str) -> Optional[str]:
         """Try to extract and calculate mathematical expressions from message"""
+        # CRITICAL RULE: "só responde se tiver 100% de certeza"
+        
+        # First, try the new modular calculator system
+        try:
+            result = route_calculator(message)
+            if result and "response" in result:
+                return result["response"]
+        except Exception as e:
+            logger.debug(f"route_calculator error: {e}")
+        
         # Simple extraction: look for numbers and operators
         import re
         
