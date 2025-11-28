@@ -241,10 +241,92 @@ class StatisticsCalculators:
             return var_result
         return {"std_dev": math.sqrt(var_result["variance"])}
 
+def is_out_of_scope(message: str) -> bool:
+    """Check if message is completely out of scope (non-mathematical/scientific)"""
+    msg_lower = message.lower()
+    
+    # Escopo permitido (PT, EN, ES, FR)
+    allowed_keywords = {
+        # Math/Physics
+        'calcul', 'quanto', 'what', 'cuál', 'combien', 'porcento', 'percentage', 'porcentaje',
+        'área', 'area', 'círculo', 'circle', 'geometria', 'geometry', 'ângulo', 'angle',
+        'pitágoras', 'pythagorean', 'hipotenusa', 'hypotenuse', 'raiz', 'root', 'sqrt',
+        'equação', 'equation', 'bhaskara', 'quadratic', 'linear', 'sistema', 'system',
+        'seno', 'sin', 'cosseno', 'cos', 'tangente', 'tan', 'trigonometria', 'trigonometry',
+        
+        # Physics
+        'força', 'force', 'velocidade', 'velocity', 'aceleração', 'acceleration', 'tempo', 'time',
+        'trabalho', 'work', 'energia', 'energy', 'potência', 'power', 'pressão', 'pressure',
+        'calor', 'heat', 'temperatura', 'temperature', 'onda', 'wave', 'luz', 'light',
+        'corrente', 'current', 'tensão', 'voltage', 'resistência', 'resistance', 'ohm', 'joule',
+        
+        # Finance
+        'juros', 'interest', 'capital', 'principal', 'taxa', 'rate', 'empréstimo', 'loan',
+        'montante', 'amount', 'amortização', 'amortization', 'vpn', 'npv', 'tir', 'irr',
+        'investimento', 'investment', 'retorno', 'return', 'roi', 'payback',
+        
+        # Industrial/Engineering
+        'oee', 'eoq', 'cpk', 'mtbf', 'takt', 'estoque', 'stock', 'demanda', 'demand',
+        'desvio', 'deviation', 'lead', 'ciclo', 'cycle', 'produção', 'production',
+        'desperdício', 'waste', 'disco', 'disc', 'chapa', 'sheet', 'confiabilidade', 'reliability',
+        'falha', 'failure', 'reparo', 'repair', 'segurança', 'safety', 'qualidade', 'quality',
+        'programação', 'programming', 'linearização', 'linearization', 'otimização', 'optimization',
+        
+        # Statistics
+        'média', 'mean', 'mediana', 'median', 'moda', 'mode', 'variância', 'variance',
+        'desvio', 'deviation', 'probabilidade', 'probability', 'distribuição', 'distribution',
+        
+        # Units/Numbers (always allowed)
+        '%', 'kg', 'kw', 'hora', 'hour', 'dia', 'day', 'segundo', 'second', 'minuto', 'minute',
+        'metro', 'meter', 'm', 'km', 'cm', 'r$', '$', '€', '£', 'unidade', 'unit', 'peça', 'piece'
+    }
+    
+    # Check if message contains any math/science keywords
+    has_math_keyword = any(kw in msg_lower for kw in allowed_keywords)
+    
+    # Out of scope patterns (common non-math questions)
+    out_of_scope_patterns = [
+        r'(oi|olá|hello|hola|bonjour|como você está)',  # Greetings
+        r'(seu nome|your name|tu nombre|votre nom)',  # About bot identity
+        r'(receita|recipe|receta|recette)',  # Cooking recipes
+        r'(poema|poem|poesía|poème)',  # Poetry
+        r'(música|music|canción|chanson)',  # Music
+        r'(piada|joke|chiste|blague)',  # Jokes
+        r'(conselho|advice|consejo|conseil)',  # Life advice
+        r'(política|politics|política|politique)',  # Politics
+        r'(esporte|sports|deporte|sport)',  # Sports
+        r'(notícia|news|noticia|nouvelle)',  # News
+        r'(filme|movie|película|film)',  # Movies
+        r'(receita.*médica|prescription)',  # Medical prescriptions
+    ]
+    
+    # If has math keywords, it's in scope
+    if has_math_keyword:
+        return False
+    
+    # Check out of scope patterns
+    for pattern in out_of_scope_patterns:
+        if re.search(pattern, msg_lower):
+            return True
+    
+    # If no keywords and no specific pattern, consider it out of scope
+    return not has_math_keyword
+
+
 def route_calculator(message: str) -> Optional[Dict[str, Any]]:
     """Route to appropriate calculator - MULTILINGUAL SUPPORT"""
     msg_lower = message.lower()
     lang = LanguageDetector.detect_language(message)
+    
+    # Check if out of scope
+    if is_out_of_scope(message):
+        responses = {
+            'pt': "❌ **Fora do Escopo**: Posso apenas responder perguntas sobre **matemática, física e cálculos industriais**. Exemplos: OEE, EOQ, porcentagem, energia, juros, Takt Time, etc. Como posso ajudar com cálculos?",
+            'en': "❌ **Out of Scope**: I can only answer questions about **math, physics, and industrial calculations**. Examples: OEE, EOQ, percentage, energy, interest, Takt Time, etc. How can I help with calculations?",
+            'es': "❌ **Fuera de Alcance**: Solo puedo responder preguntas sobre **matemáticas, física y cálculos industriales**. Ejemplos: OEE, EOQ, porcentaje, energía, interés, Takt Time, etc. ¿Cómo puedo ayudarte con cálculos?",
+            'fr': "❌ **Hors de Portée**: Je ne peux répondre que les questions sur **mathématiques, physique et calculs industriels**. Exemples: OEE, EOQ, pourcentage, énergie, intérêt, Takt Time, etc. Comment puis-je vous aider avec les calculs?"
+        }
+        return {"response": responses.get(lang, responses['en']), "out_of_scope": True}
     
     # Porcentagem / Percentage
     if 'porcento' in msg_lower or 'percentage' in msg_lower or '%' in message:

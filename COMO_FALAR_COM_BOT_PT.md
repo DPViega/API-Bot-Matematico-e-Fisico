@@ -16,6 +16,26 @@ O bot entende automaticamente os seguintes idiomas:
 
 ---
 
+## ⚠️ IMPORTANTE: ESCOPO DO BOT
+
+### O bot **RESPONDE** a:
+✅ Cálculos matemáticos (porcentagem, geometria, álgebra, trigonometria)  
+✅ Física clássica (força, velocidade, energia, termodinâmica, eletromagnetismo)  
+✅ Cálculos industriais (OEE, EOQ, Cpk, MTBF, Takt Time, etc)  
+✅ Finanças (juros, empréstimos, ROI, payback, amortização)  
+✅ Estatística (média, desvio padrão, variância, probabilidade)  
+
+### O bot **NÃO RESPONDE** a:
+❌ Perguntas fora do tema (piadas, dicas de vida, notícias, esportes)  
+❌ Conteúdo ilegal ou prejudicial  
+❌ Pedidos que não sejam cálculos  
+
+**Exemplo:**
+- ❌ "Conte uma piada" → Bot recusa
+- ✅ "Calcule 20% de 500" → Bot responde
+
+---
+
 ## ✨ 4 REGRAS DE OURO
 
 ### 1️⃣ **USE PALAVRAS-CHAVE CLARAS**

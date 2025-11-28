@@ -16,6 +16,26 @@ The bot automatically understands the following languages:
 
 ---
 
+## ⚠️ IMPORTANT: BOT SCOPE
+
+### The bot **RESPONDS TO**:
+✅ Mathematical calculations (percentage, geometry, algebra, trigonometry)  
+✅ Classical physics (force, velocity, energy, thermodynamics, electromagnetism)  
+✅ Industrial calculations (OEE, EOQ, Cpk, MTBF, Takt Time, etc)  
+✅ Finance (interest, loans, ROI, payback, amortization)  
+✅ Statistics (mean, standard deviation, variance, probability)  
+
+### The bot **DOES NOT RESPOND TO**:
+❌ Off-topic questions (jokes, life tips, news, sports)  
+❌ Illegal or harmful content  
+❌ Requests that are not calculations  
+
+**Example:**
+- ❌ "Tell me a joke" → Bot refuses
+- ✅ "Calculate 20% of 500" → Bot responds
+
+---
+
 ## ✨ 4 GOLDEN RULES
 
 ### 1️⃣ **USE CLEAR KEYWORDS**
