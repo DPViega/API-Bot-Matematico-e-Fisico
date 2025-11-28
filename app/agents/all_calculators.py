@@ -359,6 +359,28 @@ class ClassicalPhysicsCalculators:
 # 5. FINANÇAS & ECONOMIA (Finance & Economics)
 # ============================================================================
 
+class SupplyChainCalculators:
+    """Supply chain optimization: Safety Stock, Reorder Point, etc"""
+    
+    @staticmethod
+    def safety_stock(std_dev: float, z_factor: float, lead_time: float) -> Dict[str, Any]:
+        """
+        Safety Stock = Z × σ × √(Lead Time)
+        Protects against demand variability
+        """
+        ss = z_factor * std_dev * math.sqrt(lead_time)
+        return {"safety_stock": ss, "formula": f"SS = {z_factor} × {std_dev} × √{lead_time}"}
+    
+    @staticmethod
+    def reorder_point(avg_demand: float, lead_time: float, safety_stock: float) -> Dict[str, Any]:
+        """
+        Reorder Point = (Average Demand × Lead Time) + Safety Stock
+        When to reorder
+        """
+        rp = (avg_demand * lead_time) + safety_stock
+        return {"reorder_point": rp}
+
+
 class FinanceCalculators:
     """Interest, loans, investments, ROI"""
     
@@ -589,6 +611,37 @@ def route_calculator(message: str) -> Optional[Dict[str, Any]]:
                     "response": f"Corrente = {result['current']:.3f} A",
                     "details": result
                 }
+    
+    # ===== SUPPLY CHAIN =====
+    # Safety Stock (Estoque de Segurança)
+    if 'estoque' in msg_lower and 'segurança' in msg_lower:
+        nums = re.findall(r'(\d+\.?\d*)', message)
+        std_match = re.search(r'(?:desvio|std)[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+        z_match = re.search(r'(?:fator\s+z|z)[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+        lt_match = re.search(r'(?:lead|dias?|time)[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+        
+        # Extract Z factor from % or explicit value
+        if not z_match and '%' in message:
+            pct_match = re.search(r'(\d+)\s*%', message)
+            if pct_match:
+                service_level = int(pct_match.group(1))
+                z_factors = {90: 1.28, 95: 1.65, 99: 2.33}
+                z_factor = z_factors.get(service_level, 1.65)
+            else:
+                z_factor = 1.65
+        elif z_match:
+            z_factor = float(z_match.group(1))
+        else:
+            z_factor = 1.65
+        
+        if std_match and lt_match:
+            std_dev = float(std_match.group(1))
+            lead_time = float(lt_match.group(1))
+            result = SupplyChainCalculators.safety_stock(std_dev, z_factor, lead_time)
+            return {
+                "response": f"Estoque de Segurança = {result['safety_stock']:.2f} unidades (Z={z_factor}, σ={std_dev}, Lead Time={lead_time})",
+                "details": result
+            }
     
     # ===== FINANÇAS =====
     # Juros Simples

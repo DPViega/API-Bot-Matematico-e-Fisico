@@ -73,7 +73,12 @@ app/
 - Standard deviation
 - Probability
 
-**7. Engenharia Industrial** (20+ calculators)
+**7. Supply Chain & Logística** (3+ calculators)
+- Safety Stock: SS = Z × σ × √(Lead Time)
+- Reorder Point: (Avg Demand × LT) + SS
+- Automatic Z factor conversion from service level %
+
+**8. Engenharia Industrial** (20+ calculators)
 - OEE (Overall Equipment Effectiveness)
 - EOQ (Economic Order Quantity)
 - Cpk (Process Capability Index)
@@ -174,9 +179,18 @@ Response:
 4. **Pattern Reordering** - Fixed Takt Time misdetection with EOQ
 5. **Flexible Natural Language** - Multiple phrasing support for same calculation
 
+## ✨ Latest Addition
+
+**Supply Chain Calculators** (NEW)
+- **Estoque de Segurança (Safety Stock)**: Calculates SS = Z × σ × √(Lead Time)
+- Auto-converts service level % to Z factor (90%→1.28, 95%→1.65, 99%→2.33)
+- Example: `"Desvio Padrão 50, Lead Time 4, Nível 95%"` → **165 unidades**
+- Support for explicit Z factor or percentage-based service level
+
 ## 🎯 Next Steps (Optional Enhancements)
 
-- Add more physics categories (quantum mechanics, relativity)
+- Add more Supply Chain calculators (EOL, ABC Analysis, Demand Forecasting)
+- Implement more physics categories (quantum mechanics, relativity)
 - Implement algebra with symbolic math (SymPy)
 - Add graphing capabilities for functions
 - Extend to differential equations solver

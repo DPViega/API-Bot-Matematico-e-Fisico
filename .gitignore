@@ -50,3 +50,5 @@ htmlcov/
 
 # MyPy
 .mypy_cache/
+
+replit.md
