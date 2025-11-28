@@ -1,6 +1,7 @@
 """
 All-in-one Math, Physics, and Engineering Calculators
 Implements 100+ calculation types across 9 categories
+MULTILINGUAL: Português, English, Español, Français
 Critical rule: "só responde se tiver 100% de certeza"
 """
 
@@ -10,6 +11,42 @@ import logging
 from typing import Dict, Any, Tuple, Optional, List
 
 logger = logging.getLogger(__name__)
+
+class LanguageDetector:
+    """Detects message language and translates keywords"""
+    
+    # Portuguese keywords
+    PT_KEYWORDS = {'calcule', 'quanto', 'porcentagem', 'área', 'círculo', 'demanda', 
+                   'desvio', 'lead', 'tempo', 'produção', 'ciclo', 'juros', 'capital',
+                   'taxa', 'energia', 'motor', 'takt', 'estoque', 'segurança', 'bhaskara'}
+    
+    # English keywords
+    EN_KEYWORDS = {'calculate', 'what', 'percentage', 'area', 'circle', 'demand',
+                   'deviation', 'lead', 'time', 'production', 'cycle', 'interest', 'principal',
+                   'rate', 'energy', 'motor', 'takt', 'stock', 'safety', 'quadratic'}
+    
+    # Spanish keywords
+    ES_KEYWORDS = {'calcule', 'cuánto', 'porcentaje', 'área', 'círculo', 'demanda',
+                   'desviación', 'tiempo', 'producción', 'ciclo', 'interés', 'capital',
+                   'tasa', 'energía', 'motor', 'takt', 'stock', 'seguridad'}
+    
+    # French keywords
+    FR_KEYWORDS = {'calculez', 'combien', 'pourcentage', 'aire', 'cercle', 'demande',
+                   'déviation', 'temps', 'production', 'cycle', 'intérêt', 'capital',
+                   'taux', 'énergie', 'moteur', 'takt', 'stock', 'sécurité'}
+    
+    @staticmethod
+    def detect_language(message: str) -> str:
+        """Detect language from message"""
+        msg_lower = message.lower()
+        
+        pt_count = sum(1 for kw in LanguageDetector.PT_KEYWORDS if kw in msg_lower)
+        en_count = sum(1 for kw in LanguageDetector.EN_KEYWORDS if kw in msg_lower)
+        es_count = sum(1 for kw in LanguageDetector.ES_KEYWORDS if kw in msg_lower)
+        fr_count = sum(1 for kw in LanguageDetector.FR_KEYWORDS if kw in msg_lower)
+        
+        counts = {'pt': pt_count, 'en': en_count, 'es': es_count, 'fr': fr_count}
+        return max(counts, key=counts.get) if max(counts.values()) > 0 else 'en'
 
 class CertaintyValidator:
     """Validates if we have 100% certainty before responding"""
@@ -205,24 +242,36 @@ class StatisticsCalculators:
         return {"std_dev": math.sqrt(var_result["variance"])}
 
 def route_calculator(message: str) -> Optional[Dict[str, Any]]:
-    """Route to appropriate calculator"""
+    """Route to appropriate calculator - MULTILINGUAL SUPPORT"""
     msg_lower = message.lower()
+    lang = LanguageDetector.detect_language(message)
     
-    # Porcentagem
-    if 'porcento' in msg_lower or '%' in message:
-        match = re.search(r'(\d+\.?\d*)\s*%\s*(?:de|d)\s*(\d+\.?\d*)', message)
+    # Porcentagem / Percentage
+    if 'porcento' in msg_lower or 'percentage' in msg_lower or '%' in message:
+        # Portuguese: "X% de Y"
+        match_pt = re.search(r'(\d+\.?\d*)\s*%\s*(?:de|d)\s*(\d+\.?\d*)', message)
+        # English: "X% of Y" or just "25% 400"
+        match_en = re.search(r'(\d+\.?\d*)\s*%\s*(?:of)?\s*(\d+\.?\d*)', message, re.IGNORECASE)
+        match = match_pt if match_pt else match_en
+        
         if match:
             percent, total = float(match.group(1)), float(match.group(2))
             result = BasicMathCalculators.percentage(percent, total)
-            return {"response": f"{percent}% de {total} = {result['result']}", "details": result}
+            if lang == 'pt':
+                return {"response": f"{percent}% de {total} = {result['result']}", "details": result}
+            else:  # English/other
+                return {"response": f"{percent}% of {total} = {result['result']}", "details": result}
     
-    # Área do círculo
-    if 'área' in msg_lower and ('círculo' in msg_lower or 'raio' in msg_lower):
-        match = re.search(r'raio[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
+    # Área do círculo / Circle Area
+    if ('área' in msg_lower or 'area' in msg_lower) and ('círculo' in msg_lower or 'circle' in msg_lower or 'raio' in msg_lower or 'radius' in msg_lower):
+        match = re.search(r'(?:raio|radius)[^0-9]*(\d+\.?\d*)', message, re.IGNORECASE)
         if match:
             radius = float(match.group(1))
             result = BasicMathCalculators.area_circle(radius)
-            return {"response": f"Área do círculo com raio {radius}m = {result['result']:.2f}m²", "details": result}
+            if lang == 'pt':
+                return {"response": f"Área do círculo com raio {radius}m = {result['result']:.2f}m²", "details": result}
+            else:
+                return {"response": f"Circle area with radius {radius}m = {result['result']:.2f}m²", "details": result}
     
     # Pitágoras
     if 'pitágoras' in msg_lower or 'hipotenusa' in msg_lower:
