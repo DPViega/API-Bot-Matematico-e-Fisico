@@ -61,8 +61,8 @@ class SimpleAgent:
         expressions = []
         results_text = []
         
-        # Pattern: "número operador número"
-        pattern1 = r'(\d+)\s*([+\-*/])\s*(\d+)'
+        # Pattern: "número operador número" (suporta decimais: 1000 * 0.8)
+        pattern1 = r'(\d+\.?\d*)\s*([+\-*/])\s*(\d+\.?\d*)'
         matches = re.finditer(pattern1, message)
         for match in matches:
             num1, op, num2 = match.groups()
