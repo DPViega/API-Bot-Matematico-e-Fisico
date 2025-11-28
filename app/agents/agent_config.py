@@ -9,6 +9,12 @@ from app.agents.industrial_calculator import (
     calculate_oee, calculate_eoq, calculate_cpk, 
     calculate_waste, calculate_simple_linear_programming
 )
+from app.agents.advanced_calculator import (
+    calculate_percentage, fraction_sum, rule_of_three, first_degree_equation,
+    convert_units, circle_area, cubic_volume, pythagorean_theorem,
+    trigonometric_ratio, compound_interest, simple_interest, sac_amortization,
+    average, standard_deviation, combination
+)
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +45,10 @@ class SimpleAgent:
                         'é', '=', '+', '-', '*', '/', 'potência', 'sqrt', 'pow', 
                         'lucro', 'receita', 'custos', 'despesa', 'investimento', 'retorno',
                         'margem', 'desconto', 'juros', 'crescimento', 'cresce', 'percentual', '%', 'vezes',
-                        'oee', 'eoq', 'cpk', 'desperdício', 'defeituosa', 'programação', 'linear', 'lote', 'econômico']
+                        'oee', 'eoq', 'cpk', 'desperdício', 'defeituosa', 'programação', 'linear', 'lote', 'econômico',
+                        'fração', 'regra', 'três', 'equação', 'conversão', 'unidade', 'área', 'volume', 'litro',
+                        'hipotenusa', 'cateto', 'pitágoras', 'seno', 'cosseno', 'tangente', 'ângulo', 'grau',
+                        'juros', 'composto', 'simples', 'montante', 'amortização', 'média', 'desvio', 'combinação']
         
         is_math = any(keyword in message_lower for keyword in math_keywords)
         
@@ -234,6 +243,185 @@ class SimpleAgent:
                     return result["details"]
             except Exception as e:
                 logger.error(f"Error in linear programming: {e}")
+        
+        # ============== NÍVEL 1: ARITMÉTICA BÁSICA ==============
+        
+        # Pattern: Porcentagem "15% de 8500" ou "quanto é 15 porcento de 8500"
+        pattern_percent = r'(\d+\.?\d*)\s*%\s+(?:de|em)?\s*(\d+\.?\d*)'
+        match = re.search(pattern_percent, message, re.IGNORECASE)
+        if match:
+            percent, value = match.groups()
+            try:
+                result = calculate_percentage(float(value), float(percent))
+                return f"{percent}% de {value} = {round(result, 2)}"
+            except Exception as e:
+                logger.error(f"Error in percentage: {e}")
+        
+        # Pattern: Fração "3/4 mais 2/5" ou "3/4 + 2/5"
+        pattern_frac = r'(\d+)/(\d+)\s*(?:\+|mais|e)\s*(\d+)/(\d+)'
+        match = re.search(pattern_frac, message, re.IGNORECASE)
+        if match:
+            n1, d1, n2, d2 = match.groups()
+            try:
+                result = fraction_sum(float(n1), float(d1), float(n2), float(d2))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in fraction sum: {e}")
+        
+        # ============== NÍVEL 2: ÁLGEBRA E LÓGICA ==============
+        
+        # Pattern: Regra de Três "Se 3 máquinas fazem 100 peças, quantas 5 máquinas fazem"
+        pattern_rule3 = r'(?:se\s+)?(\d+\.?\d*)\s+(?:máquinas?|está\s+para|faz|produz).*?(\d+\.?\d*)\s*(?:peças?|está\s+para)?.*?(\d+\.?\d*)\s+(?:máquinas?|está\s+para)'
+        match = re.search(pattern_rule3, message, re.IGNORECASE)
+        if match:
+            a, b, c = match.groups()
+            try:
+                result = rule_of_three(float(a), float(b), float(c))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in rule of three: {e}")
+        
+        # Pattern: Equação de 1º grau "3x + 10 = 25" ou "descubra x: 3x + 10 = 25"
+        pattern_eq1 = r'(\d+\.?\d*)\s*x\s*\+\s*(\d+\.?\d*)\s*=\s*(\d+\.?\d*)'
+        match = re.search(pattern_eq1, message)
+        if match:
+            a, b, c = match.groups()
+            try:
+                result = first_degree_equation(float(a), float(b), float(c))
+                if "error" not in result:
+                    return f"Equação {a}x + {b} = {c}: x = {result['x']}"
+            except Exception as e:
+                logger.error(f"Error in equation: {e}")
+        
+        # Pattern: Conversão de unidades "0.45 km em mm" ou "quantos milímetros tem 0.45 km"
+        pattern_conv = r'(\d+\.?\d*)\s*(km|m|cm|mm)\s+(?:em|para|em\s+)?(km|m|cm|mm)'
+        match = re.search(pattern_conv, message, re.IGNORECASE)
+        if match:
+            value, from_u, to_u = match.groups()
+            try:
+                result = convert_units(float(value), from_u.lower(), to_u.lower())
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in unit conversion: {e}")
+        
+        # ============== NÍVEL 3: GEOMETRIA E TRIGONOMETRIA ==============
+        
+        # Pattern: Área de círculo "área de um círculo com raio de 5 metros"
+        pattern_circle = r'(?:área|area).*?círculo.*?raio\s+(?:de)?\s*(\d+\.?\d*)'
+        match = re.search(pattern_circle, message, re.IGNORECASE)
+        if match:
+            radius = match.group(1)
+            try:
+                result = circle_area(float(radius))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in circle area: {e}")
+        
+        # Pattern: Volume cúbico "tanque cúbico de 2 metros" ou "quantos litros em cubo 2m"
+        pattern_volume = r'(?:volume|quantos?\s+litros).*?(?:cubo|cúbico|lado)\s+(?:de)?\s*(\d+\.?\d*)'
+        match = re.search(pattern_volume, message, re.IGNORECASE)
+        if match:
+            side = match.group(1)
+            try:
+                result = cubic_volume(float(side))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in cubic volume: {e}")
+        
+        # Pattern: Teorema de Pitágoras "catetos 3 e 4, hipotenusa?"
+        pattern_pythag = r'catetos?\s+(?:de\s+)?(\d+\.?\d*).*?(?:\s+e\s+|\s+)(\d+\.?\d*)'
+        match = re.search(pattern_pythag, message, re.IGNORECASE)
+        if match:
+            a, b = match.groups()
+            try:
+                result = pythagorean_theorem(float(a), float(b))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in Pythagorean theorem: {e}")
+        
+        # Pattern: Trigonometria "seno/cosseno/tangente de 30 graus"
+        pattern_trig = r'(?:seno|cosseno|tangente|sen|cos|tan)\s+(?:de)?\s*(\d+\.?\d*)\s*(?:graus?|°)?'
+        match = re.search(pattern_trig, message, re.IGNORECASE)
+        if match:
+            angle = match.group(1)
+            trig_type = "sin" if "sen" in message.lower() else ("cos" if "cos" in message.lower() else "tan")
+            try:
+                result = trigonometric_ratio(float(angle), trig_type)
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in trigonometry: {e}")
+        
+        # ============== NÍVEL 4: MATEMÁTICA FINANCEIRA ==============
+        
+        # Pattern: Juros Compostos "R$ 1000 a 2% ao mês por 12 meses"
+        pattern_compound = r'R\$\s*(\d+\.?\d*)\s*(?:reais?)?.*?(\d+\.?\d*)\s*%.*?(\d+)\s*(?:meses?|months?)'
+        match = re.search(pattern_compound, message, re.IGNORECASE)
+        if match:
+            principal, rate, months = match.groups()
+            try:
+                result = compound_interest(float(principal), float(rate), int(months))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in compound interest: {e}")
+        
+        # Pattern: Juros Simples "R$ 1000 a 2% ao mês por 12 meses juros simples"
+        pattern_simple = r'(?:juros?\s+simples?).*?(\d+\.?\d*)\s*(?:reais?|R\$)?.*?(\d+\.?\d*)\s*%.*?(\d+)\s*(?:meses?|months?)'
+        match = re.search(pattern_simple, message, re.IGNORECASE)
+        if match:
+            principal, rate, months = match.groups()
+            try:
+                result = simple_interest(float(principal), float(rate), int(months))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in simple interest: {e}")
+        
+        # Pattern: SAC "empréstimo 10000 a 12% em 10 meses SAC"
+        pattern_sac = r'(?:SAC|amortização).*?(\d+\.?\d*)\s*(?:reais?|R\$)?.*?(\d+\.?\d*)\s*%.*?(\d+)\s*(?:meses?|months?)'
+        match = re.search(pattern_sac, message, re.IGNORECASE)
+        if match:
+            loan, rate, months = match.groups()
+            try:
+                result = sac_amortization(float(loan), float(rate), int(months))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in SAC: {e}")
+        
+        # ============== NÍVEL 5: ESTATÍSTICA ==============
+        
+        # Pattern: Média "média de 10, 20, 30, 40"
+        pattern_avg = r'(?:média|media|average).*?(\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)+)'
+        match = re.search(pattern_avg, message, re.IGNORECASE)
+        if match:
+            values_str = match.group(1)
+            try:
+                values = [float(x.strip()) for x in values_str.split(',')]
+                result = average(values)
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in average: {e}")
+        
+        # Pattern: Combinação "C(10, 3)" ou "combinação de 10 em 3"
+        pattern_comb = r'(?:combinação|C)\s*\(?(\d+)\s*,?\s*(\d+)\)?'
+        match = re.search(pattern_comb, message, re.IGNORECASE)
+        if match:
+            n, k = match.groups()
+            try:
+                result = combination(int(n), int(k))
+                if "error" not in result:
+                    return result["details"]
+            except Exception as e:
+                logger.error(f"Error in combination: {e}")
         
         if expressions:
             calcs = []
