@@ -52,3 +52,7 @@ htmlcov/
 .mypy_cache/
 
 replit.md
+
+.local
+
+attached_assets
