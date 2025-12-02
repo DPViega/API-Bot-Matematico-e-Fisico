@@ -9,7 +9,6 @@ Desenvolvimento de uma API REST usando **FastAPI** que se integra com um **Agent
 ## 🎯 Funcionalidades
 
 - ✅ **Cálculos Matemáticos**: O agente identifica automaticamente quando usar a ferramenta de cálculo
-- ✅ **Conversação Geral**: Responde perguntas que não requerem cálculos
 - ✅ **Operações Suportadas**: Aritméticas (+, -, *, /) e funções matemáticas (sqrt, pow, abs, sin, cos, log, exp, etc.)
 - ✅ **Validação de Input**: Usando Pydantic com mensagens de erro claras
 - ✅ **Logging Informativo**: Rastreamento de requisições, uso de tools e erros
@@ -98,14 +97,6 @@ curl -X POST http://localhost:8000/chat \
   -d '{"message": "Quanto é 1234 * 5678?"}'
 ```
 
-### Chat - Pergunta Geral
-
-```bash
-curl -X POST http://localhost:8000/chat \
-  -H "Content-Type: application/json" \
-  -d '{"message": "Quem descobriu o Brasil?"}'
-```
-
 ### Usando Python
 
 ```python
@@ -119,13 +110,6 @@ response = requests.post(
 print(response.json())
 # Output: {"response": "A raiz quadrada de 144 é 12"}
 
-# Pergunta geral
-response = requests.post(
-    "http://localhost:8000/chat",
-    json={"message": "Qual a capital do Brasil?"}
-)
-print(response.json())
-# Output: {"response": "A capital do Brasil é Brasília"}
 ```
 
 ## 💡 Exemplos de Perguntas
@@ -137,12 +121,6 @@ print(response.json())
 - "Quanto é 100 dividido por 4?"
 - "Qual é a raiz quadrada de 2?"
 - "Calcule o seno de 0"
-
-### Perguntas Gerais
-- "Quem descobriu o Brasil?"
-- "Qual a capital do Brasil?"
-- "Quantos continentes existem?"
-- "Qual é a maior montanha do mundo?"
 
 ## 🧪 Executar Testes
 
